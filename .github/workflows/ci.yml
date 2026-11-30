@@ -31,3 +31,22 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  package:
+    needs: [engine, ui]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Build the release
+        shell: cmd
+        run: scripts\package.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WinCust-unsigned
+          path: out/WinCust
+          if-no-files-found: error
+          retention-days: 14

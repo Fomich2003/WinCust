@@ -50,6 +50,24 @@ set(ENGINE_LIBRARIES wincust_pipe shell32 ole32 d2d1 dwrite wtsapi32)
 add_executable(WinCustEngine WIN32 ${ENGINE_SOURCES})
 target_link_libraries(WinCustEngine PRIVATE ${ENGINE_LIBRARIES})
 
+# Official WebView2 SDK, pinned by version and hash.
+include(FetchContent)
+FetchContent_Declare(webview2
+  URL https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4370.26/microsoft.web.webview2.1.0.4370.26.nupkg
+  URL_HASH SHA256=1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4
+  DOWNLOAD_NAME webview2.zip
+  DOWNLOAD_EXTRACT_TIMESTAMP FALSE)
+FetchContent_MakeAvailable(webview2)
+
+add_library(wincust_client STATIC shell/engine_client.cpp)
+target_include_directories(wincust_client PUBLIC shell)
+target_link_libraries(wincust_client PUBLIC wincust_core)
+
+add_executable(WinCust WIN32 shell/main.cpp engine/app/engine.manifest)
+target_include_directories(WinCust SYSTEM PRIVATE ${webview2_SOURCE_DIR}/build/native/include)
+target_link_libraries(WinCust PRIVATE wincust_client wincust_pipe shell32 ole32 version
+  ${webview2_SOURCE_DIR}/build/native/x64/WebView2LoaderStatic.lib)
+
 enable_testing()
 
 add_executable(crash_child engine/tests/crash_child.cpp)
@@ -63,13 +81,14 @@ add_executable(wincust_tests
   engine/tests/main.cpp
   engine/tests/advisor_test.cpp
   engine/tests/apply_test.cpp
+  engine/tests/engine_client_test.cpp
   engine/tests/installed_apps_test.cpp
   engine/tests/pipe_test.cpp
   engine/tests/placement_test.cpp
   engine/tests/protocol_test.cpp
   engine/tests/settings_test.cpp
   engine/tests/snapshot_test.cpp)
-target_link_libraries(wincust_tests PRIVATE wincust_pipe)
+target_link_libraries(wincust_tests PRIVATE wincust_pipe wincust_client)
 target_compile_definitions(wincust_tests PRIVATE
   CRASH_CHILD_PATH=L"$<TARGET_FILE:crash_child>"
   ENGINE_TEST_HOST_PATH=L"$<TARGET_FILE:engine_test_host>")
