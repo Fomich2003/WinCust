@@ -1,0 +1,7 @@
+#pragma once
+
+namespace wincust {
+
+inline constexpr char kBiosRules[] = R"json(@BIOS_RULES_TEXT@)json";
+
+}  // namespace wincust

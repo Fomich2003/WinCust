@@ -108,6 +108,16 @@ std::string EngineService::handleMessage(std::string_view line) {
             reply = {{"ok", true}, {"config", config_.toJson()}, {"autostart", hooks_.autostartGet()}};
         } else if (name == "setConfig") {
             reply = changeConfig(message);
+        } else if (name == "pcInfo") {
+            reply = {{"ok", true}, {"pc", hooks_.pcInfo()}};
+        } else if (name == "advice") {
+            reply = {{"ok", true}, {"advice", hooks_.advice()}};
+        } else if (name == "installedApps") {
+            reply = {{"ok", true}, {"apps", hooks_.installedApps()}};
+        } else if (name == "accounts") {
+            reply = {{"ok", true}, {"accounts", hooks_.accounts()}};
+        } else if (name == "uninstallApp" || name == "restartToFirmware") {
+            reply = confirmed(name, message);
         } else {
             reply = fail("unknownCommand");
         }
@@ -165,6 +175,17 @@ EngineService::Reply EngineService::changeConfig(const json& message) {
     if (!setConfig(Config::fromJson(*config))) return fail("storage");
     if (autostart != message.end() && !hooks_.autostartSet(autostart->get<bool>())) return fail("autostartFailed");
     return {{"ok", true}};
+}
+
+// Commands that start something the rollback cannot undo: only with "confirm": true.
+EngineService::Reply EngineService::confirmed(const std::string& name, const json& message) {
+    const auto confirm = message.find("confirm");
+    if (confirm == message.end() || !confirm->is_boolean() || !confirm->get<bool>()) return fail("notConfirmed");
+    if (name == "restartToFirmware") return hooks_.restartToFirmware() ? json{{"ok", true}} : fail("notAvailable");
+
+    const auto app = message.find("app");
+    if (app == message.end() || !app->is_string()) return fail("badMessage");
+    return hooks_.uninstallApp(app->get<std::string>()) ? json{{"ok", true}} : fail("notAvailable");
 }
 
 int EngineService::secondsLeft() const {

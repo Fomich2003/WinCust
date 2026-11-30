@@ -22,6 +22,13 @@ public:
         std::function<void(const Config&)> configChanged = [](const Config&) {};
         std::function<bool()> autostartGet = [] { return false; };
         std::function<bool(bool)> autostartSet = [](bool) { return false; };
+        std::function<nlohmann::json()> pcInfo = [] { return nlohmann::json::object(); };
+        std::function<nlohmann::json()> advice = [] { return nlohmann::json::array(); };
+        std::function<nlohmann::json()> installedApps = [] { return nlohmann::json::array(); };
+        std::function<nlohmann::json()> accounts = [] { return nlohmann::json::array(); };
+        // False when the app is not known or has no usable uninstaller.
+        std::function<bool(const std::string&)> uninstallApp = [](const std::string&) { return false; };
+        std::function<bool()> restartToFirmware = [] { return false; };
         std::function<uint64_t()> nowMs;
         uint64_t countdownMs = 15000;
     };
@@ -48,6 +55,7 @@ private:
     Reply getState() const;
     Reply apply(const nlohmann::json& message);
     Reply changeConfig(const nlohmann::json& message);
+    Reply confirmed(const std::string& name, const nlohmann::json& message);
     int secondsLeft() const;
 
     RegistryRoot root_;

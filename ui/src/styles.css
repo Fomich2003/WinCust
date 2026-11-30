@@ -72,3 +72,13 @@ main > footer span { margin-right: auto; }
 .wizard > section { padding: 24px; background: var(--panel); border-radius: 10px; }
 .found-app { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
 .found-app .field { border: 0; padding-bottom: 8px; }
+
+dl { margin: 0 0 24px; }
+dl div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.advice { padding: 12px 0; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.advice > span { color: var(--muted); }
+.advice[data-status='good'] > span { color: var(--focus); }
+.advice[data-status='improve'] > span { color: #f0c05a; }
+.source { overflow-wrap: anywhere; }

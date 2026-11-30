@@ -66,6 +66,10 @@ export function createDemoEngine(): Engine {
           };
         case 'accounts':
           return { ok: true, accounts: [{ name: 'Demo', current: true }, { name: 'Guest', current: false }] };
+        case 'pcInfo':
+          return { ok: true, pc: { manufacturer: 'Demo', model: 'PC', board: null, biosVersion: '1.0', biosDate: null, cpu: 'Demo CPU', uefi: true, secureBoot: true, refreshRate: 60, memory: [{ megabytes: 8192, ratedMts: 3200, configuredMts: 2666 }], gpus: ['Demo GPU'] } };
+        case 'advice':
+          return { ok: true, advice: [{ id: 'secureBoot', status: 'good', source: 'https://example.com' }, { id: 'memorySpeed', status: 'improve', source: 'https://example.com' }] };
         case 'restoreAll':
           return { ok: true, changedOutside: [], failed: [] };
         default:

@@ -197,6 +197,39 @@ TEST_CASE("setConfig without autostart leaves autostart alone") {
     CHECK(f.autostart);
 }
 
+TEST_CASE("removing an app and restarting need an explicit confirmation") {
+    TestEnv env;
+    std::vector<std::string> removed;
+    int restarts = 0;
+    EngineService::Hooks h;
+    h.nowMs = [] { return uint64_t{1}; };
+    h.uninstallApp = [&](const std::string& id) {
+        removed.push_back(id);
+        return id == "rainmeter";
+    };
+    h.restartToFirmware = [&] { return ++restarts > 0; };
+    EngineService service(env.root(), env.dir, h);
+    service.start();
+    const auto ok = [&](const char* line) { return json::parse(service.handleMessage(line)).at("ok") == true; };
+
+    for (const char* line : {R"({"id":1,"cmd":"uninstallApp","app":"rainmeter"})",
+                             R"({"id":1,"cmd":"uninstallApp","app":"rainmeter","confirm":false})",
+                             R"({"id":1,"cmd":"uninstallApp","app":"rainmeter","confirm":"true"})",
+                             R"({"id":1,"cmd":"uninstallApp","app":7,"confirm":true})",
+                             R"({"id":1,"cmd":"restartToFirmware"})",
+                             R"({"id":1,"cmd":"restartToFirmware","confirm":1})"}) {
+        CHECK_FALSE(ok(line));
+    }
+    CHECK(removed.empty());
+    CHECK(restarts == 0);
+
+    CHECK(ok(R"({"id":1,"cmd":"uninstallApp","app":"rainmeter","confirm":true})"));
+    CHECK_FALSE(ok(R"({"id":1,"cmd":"uninstallApp","app":"other","confirm":true})"));
+    CHECK(ok(R"({"id":1,"cmd":"restartToFirmware","confirm":true})"));
+    CHECK(removed == std::vector<std::string>{"rainmeter", "other"});
+    CHECK(restarts == 1);
+}
+
 TEST_CASE("starting the engine changes no setting and creates no file") {
     TestEnv env;
     EngineService::Hooks h;

@@ -79,8 +79,11 @@ void PipeServer::run() {
         ResetEvent(ioEvent_);
         DWORD bytes = 0;
         const BOOL connected = ConnectNamedPipe(pipe_, &io);
-        if (connected || GetLastError() == ERROR_PIPE_CONNECTED || finishIo(FALSE, io, bytes)) serveClient();
+        const bool served = connected || GetLastError() == ERROR_PIPE_CONNECTED || finishIo(FALSE, io, bytes);
+        if (served) serveClient();
         DisconnectNamedPipe(pipe_);
+        // A pipe that keeps failing must not burn CPU: wait a moment, or leave at once when stopping.
+        if (!served) WaitForSingleObject(stopEvent_, 250);
     }
 }
 

@@ -10,8 +10,11 @@ One JSON object per line, UTF-8, at most 64 KB. Every request has an integer `id
 | `restoreAll` | `overwriteOutside` (bool, optional) | `changedOutside`, `failed` |
 | `getConfig` | | `config`, `autostart` |
 | `setConfig` | `config`, `autostart` (bool, optional) | |
-| `installedApps` | | `apps` (`id`, `name`, `version`, `replaced`) — planned, Task 5 |
-| `uninstallApp` | `app` (known id), `confirm: true` | — planned, Task 5 |
-| `accounts` | | `accounts` (`name`, `current`) — planned, Task 5 |
+| `installedApps` | | `apps` (`id`, `name`, `version`, `replaced`) |
+| `uninstallApp` | `app` (known id), `confirm: true` | |
+| `accounts` | | `accounts` (`name`, `current`) |
+| `pcInfo` | | `pc` (facts, null when not readable) |
+| `advice` | | `advice` (`id`, `status`: good, improve, unknown; `source`) |
+| `restartToFirmware` | `confirm: true` | |
 
 The UI sends setting ids only. The engine rejects unknown ids, wrong types and out-of-range values, and owns the 15 second countdown. While `pending` is true the UI polls `getState`.

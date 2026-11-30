@@ -9,9 +9,14 @@
 #include <mutex>
 #include <string>
 
+#include "accounts.h"
+#include "advisor.h"
 #include "autostart.h"
+#include "bios_rules.h"
 #include "engine_service.h"
+#include "installed_apps.h"
 #include "pipe_server.h"
+#include "system_actions.h"
 
 namespace {
 
@@ -175,6 +180,16 @@ int runEngine(HINSTANCE instance, Options options) {
     hooks.settingsChanged = [] { TrySubmitThreadpoolCallback(broadcastChange, nullptr, nullptr); };
     hooks.autostartGet = autostartEnabled;
     hooks.autostartSet = setAutostart;
+    hooks.pcInfo = [] { return toJson(readPcInfo()); };
+    hooks.advice = [] { return toJson(advise(readPcInfo(), nlohmann::json::parse(kBiosRules))); };
+    hooks.installedApps = [] { return toJson(findApps(AppSources::windows())); };
+    hooks.accounts = [] {
+        auto list = nlohmann::json::array();
+        for (const Account& a : listAccounts()) list.push_back({{"name", a.name}, {"current", a.current}});
+        return list;
+    };
+    hooks.uninstallApp = startUninstaller;
+    hooks.restartToFirmware = restartToFirmware;
 #endif
     g.service = std::make_unique<EngineService>(std::move(options.root), std::move(options.dir), std::move(hooks));
     g.service->start();

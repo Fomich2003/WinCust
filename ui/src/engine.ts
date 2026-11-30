@@ -25,6 +25,26 @@ export interface Account {
   current: boolean;
 }
 
+export interface PcInfo {
+  manufacturer: string | null;
+  model: string | null;
+  board: string | null;
+  biosVersion: string | null;
+  biosDate: string | null;
+  cpu: string | null;
+  uefi: boolean | null;
+  secureBoot: boolean | null;
+  refreshRate: number | null;
+  memory: { megabytes: number; ratedMts: number | null; configuredMts: number | null }[] | null;
+  gpus: string[];
+}
+
+export interface Advice {
+  id: string;
+  status: 'good' | 'improve' | 'unknown';
+  source: string;
+}
+
 export interface Config {
   language: '' | 'uk' | 'en';
   wizardDone: boolean;

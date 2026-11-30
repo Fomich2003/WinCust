@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Choice, Toggle } from './controls';
 import type { Config, Engine, EngineState } from './engine';
 import { changedValues, currentValue, type Draft, type Language, pickLanguage, translator } from './model';
+import { Pc } from './pages/Pc';
 import { Safety } from './pages/Safety';
 import { Wizard } from './pages/Wizard';
 import { Preview } from './Preview';
@@ -12,7 +13,7 @@ interface Props {
   pollMs?: number;
 }
 
-type Tab = 'taskbar' | 'theme' | 'safety';
+type Tab = 'taskbar' | 'theme' | 'pc' | 'safety';
 
 export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const [state, setState] = useState<EngineState | null>(null);
@@ -100,7 +101,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     <main>
       {state.rollbackProblem && <p role="alert" className="notice">{t('rollbackProblem')}</p>}
       <nav role="tablist" aria-label="WinCust">
-        {([['taskbar', 'tabTaskbar'], ['theme', 'tabTheme'], ['safety', 'tabSafety']] as const).map(([id, label]) => (
+        {([['taskbar', 'tabTaskbar'], ['theme', 'tabTheme'], ['pc', 'tabPc'], ['safety', 'tabSafety']] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
             {t(label)}
           </button>
@@ -142,6 +143,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
             <Toggle label={t('accent')} {...toggle('theme.accentOnTaskbar')} />
           </>
         )}
+        {tab === 'pc' && <Pc engine={engine} t={t} />}
         {tab === 'safety' && <Safety engine={engine} t={t} onChanged={refresh} />}
       </div>
 

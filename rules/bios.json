@@ -1,0 +1,17 @@
+[
+  {
+    "id": "secureBoot",
+    "check": "secureBootOn",
+    "source": "https://learn.microsoft.com/en-us/powershell/module/secureboot/confirm-securebootuefi"
+  },
+  {
+    "id": "memorySpeed",
+    "check": "memoryAtRatedSpeed",
+    "source": "https://www.intel.com/content/www/us/en/gaming/extreme-memory-profile-xmp.html"
+  },
+  {
+    "id": "memoryModules",
+    "check": "twoMemoryModules",
+    "source": "https://www.crucial.com/support/articles-faq-memory/how-to-upgrade-desktop-memory"
+  }
+]
