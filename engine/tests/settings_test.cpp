@@ -1,0 +1,48 @@
+#include <doctest/doctest.h>
+
+#include <set>
+
+#include "settings.h"
+
+using namespace wincust;
+
+TEST_CASE("taskbar alignment is allowed with range 0..1") {
+    const SettingDef* d = findSetting("taskbar.alignment");
+    REQUIRE(d != nullptr);
+    CHECK(d->name == L"TaskbarAl");
+    CHECK(d->min == 0);
+    CHECK(d->max == 1);
+}
+
+TEST_CASE("unknown ids and registry paths are rejected") {
+    CHECK(findSetting(R"(HKLM\anything)") == nullptr);
+    CHECK(findSetting("") == nullptr);
+    CHECK(findSetting("taskbar.alignment ") == nullptr);
+}
+
+TEST_CASE("values outside the range are rejected") {
+    const SettingDef* alignment = findSetting("taskbar.alignment");
+    const SettingDef* search = findSetting("taskbar.search");
+    REQUIRE(alignment != nullptr);
+    REQUIRE(search != nullptr);
+    CHECK(isValid(*alignment, 1));
+    CHECK_FALSE(isValid(*alignment, 2));
+    CHECK(isValid(*search, 3));
+    CHECK_FALSE(isValid(*search, 4));
+}
+
+TEST_CASE("the allowlist holds exactly the approved settings") {
+    std::set<std::string> ids;
+    for (const SettingDef& d : settingDefs()) ids.insert(d.id);
+    CHECK(ids.size() == settingDefs().size());
+    CHECK(ids == std::set<std::string>{"theme.apps", "theme.system", "theme.transparency",
+                                       "theme.accentOnTaskbar", "taskbar.alignment", "taskbar.seconds",
+                                       "taskbar.taskView", "taskbar.search"});
+}
+
+TEST_CASE("every setting lives under the current user's Windows settings") {
+    for (const SettingDef& d : settingDefs()) {
+        CHECK(d.subkey.starts_with(LR"(Software\Microsoft\Windows\CurrentVersion\)"));
+        CHECK(d.min <= d.max);
+    }
+}
