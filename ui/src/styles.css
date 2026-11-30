@@ -82,3 +82,11 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .advice[data-status='good'] > span { color: var(--focus); }
 .advice[data-status='improve'] > span { color: #f0c05a; }
 .source { overflow-wrap: anywhere; }
+
+.range { display: block; }
+.range input { display: block; width: 100%; margin-top: 8px; accent-color: var(--focus); }
+.hint { padding-top: 14px; }
+.sample-widget { position: absolute; color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.65); }
+.sample-widget.clock { top: 8%; left: 0; right: 0; margin-top: 48px; text-align: center; }
+.sample-widget.clock b { display: block; font-weight: 300; line-height: 1.1; }
+.sample-widget.system { top: 72px; left: 24px; }

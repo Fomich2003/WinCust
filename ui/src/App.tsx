@@ -4,6 +4,7 @@ import type { Config, Engine, EngineState } from './engine';
 import { changedValues, currentValue, type Draft, type Language, pickLanguage, translator } from './model';
 import { Pc } from './pages/Pc';
 import { Safety } from './pages/Safety';
+import { type WidgetSettings, Widgets } from './pages/Widgets';
 import { Wizard } from './pages/Wizard';
 import { Preview } from './Preview';
 
@@ -13,12 +14,13 @@ interface Props {
   pollMs?: number;
 }
 
-type Tab = 'taskbar' | 'theme' | 'pc' | 'safety';
+type Tab = 'taskbar' | 'theme' | 'widgets' | 'pc' | 'safety';
 
 export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const [state, setState] = useState<EngineState | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
   const [draft, setDraft] = useState<Draft>({});
+  const [widgetDraft, setWidgetDraft] = useState<WidgetSettings | null>(null);
   const [tab, setTab] = useState<Tab>('taskbar');
   const [offline, setOffline] = useState(false);
   const [applyFailed, setApplyFailed] = useState(false);
@@ -73,6 +75,38 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     await engine.send('setConfig', { config: next }).catch(() => setOffline(true));
   };
 
+  // Widgets are our own windows, so they need no countdown. Their places are read again first:
+  // the user may have dragged them since this window was opened.
+  const applyAll = async (changes: Draft) => {
+    if (widgetDraft) {
+      setBusy(true);
+      try {
+        const latest = await engine.send('getConfig');
+        if (!latest.ok) throw new Error(latest.error);
+        const base = latest.config as Config;
+        const next: Config = {
+          ...base,
+          clock: { ...widgetDraft.clock, x: base.clock.x, y: base.clock.y },
+          system: { ...widgetDraft.system, x: base.system.x, y: base.system.y },
+        };
+        const saved = await engine.send('setConfig', { config: next });
+        if (!saved.ok) {
+          setApplyFailed(true);
+          return;
+        }
+        setConfig(next);
+        setWidgetDraft(null);
+        setApplyFailed(false);
+      } catch {
+        setOffline(true);
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (Object.keys(changes).length > 0) await run('apply', { values: changes });
+  };
+
   if (offline) return <p role="alert" className="notice">{t('engineError')}</p>;
   if (!state || !config) return null;
 
@@ -95,13 +129,17 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     { value: 0, label: t('dark') },
   ];
   const changes = changedValues(state, draft);
-  const count = Object.keys(changes).length;
+  const widgets: WidgetSettings = widgetDraft ?? { clock: config.clock, system: config.system };
+  const widgetsChanged =
+    widgetDraft !== null &&
+    JSON.stringify(widgetDraft) !== JSON.stringify({ clock: config.clock, system: config.system });
+  const count = Object.keys(changes).length + (widgetsChanged ? 1 : 0);
 
   return (
     <main>
       {state.rollbackProblem && <p role="alert" className="notice">{t('rollbackProblem')}</p>}
       <nav role="tablist" aria-label="WinCust">
-        {([['taskbar', 'tabTaskbar'], ['theme', 'tabTheme'], ['pc', 'tabPc'], ['safety', 'tabSafety']] as const).map(([id, label]) => (
+        {([['taskbar', 'tabTaskbar'], ['theme', 'tabTheme'], ['widgets', 'tabWidgets'], ['pc', 'tabPc'], ['safety', 'tabSafety']] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
             {t(label)}
           </button>
@@ -143,11 +181,12 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
             <Toggle label={t('accent')} {...toggle('theme.accentOnTaskbar')} />
           </>
         )}
+        {tab === 'widgets' && <Widgets engine={engine} value={widgets} onChange={setWidgetDraft} t={t} />}
         {tab === 'pc' && <Pc engine={engine} t={t} />}
         {tab === 'safety' && <Safety engine={engine} t={t} onChanged={refresh} />}
       </div>
 
-      <Preview get={get} t={t} />
+      <Preview get={get} widgets={widgets} t={t} />
 
       <footer>
         {pending ? (
@@ -165,7 +204,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
               type="button"
               className="primary"
               disabled={busy || count === 0}
-              onClick={() => void run('apply', { values: changes })}
+              onClick={() => void applyAll(changes)}
             >
               {t('apply')}
             </button>

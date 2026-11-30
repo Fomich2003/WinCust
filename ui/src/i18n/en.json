@@ -81,5 +81,16 @@
   "restartBios": "Restart into BIOS",
   "restartWarn": "The PC will restart. Save your work first. Windows will ask for permission.",
   "restartNow": "Restart now",
-  "restartFailed": "Windows could not start the restart."
+  "restartFailed": "Windows could not start the restart.",
+  "tabWidgets": "Widgets",
+  "clock": "Clock",
+  "clockSize": "Clock size",
+  "clockDate": "Show the date",
+  "clockSeconds": "Show seconds",
+  "system": "CPU and memory",
+  "move": "Move widgets",
+  "moveDone": "Done moving",
+  "moveHint": "Widgets pause in full-screen games and let clicks through. Apply first, then move them on the desktop.",
+  "movingHint": "Drag the widgets on your desktop, then press Done moving.",
+  "sampleDate": "Monday, November 30"
 }
