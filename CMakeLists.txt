@@ -23,18 +23,33 @@ target_include_directories(wincust_core PUBLIC engine/core)
 target_include_directories(wincust_core SYSTEM PUBLIC third_party)
 target_link_libraries(wincust_core PUBLIC wincust_build)
 
+add_library(wincust_pipe STATIC engine/app/pipe_server.cpp)
+target_include_directories(wincust_pipe PUBLIC engine/app)
+target_link_libraries(wincust_pipe PUBLIC wincust_core)
+
+add_executable(WinCustEngine WIN32 engine/app/main.cpp engine/app/autostart.cpp engine/app/engine.manifest)
+target_link_libraries(WinCustEngine PRIVATE wincust_pipe shell32 ole32)
+
 enable_testing()
 
 add_executable(crash_child engine/tests/crash_child.cpp)
 target_link_libraries(crash_child PRIVATE wincust_core)
 
+add_executable(engine_test_host WIN32 engine/app/main.cpp engine/app/autostart.cpp engine/app/engine.manifest)
+target_compile_definitions(engine_test_host PRIVATE WINCUST_TEST_HOST)
+target_link_libraries(engine_test_host PRIVATE wincust_pipe shell32 ole32)
+
 add_executable(wincust_tests
   engine/tests/main.cpp
   engine/tests/apply_test.cpp
+  engine/tests/pipe_test.cpp
   engine/tests/protocol_test.cpp
   engine/tests/settings_test.cpp
   engine/tests/snapshot_test.cpp)
-target_link_libraries(wincust_tests PRIVATE wincust_core)
-target_compile_definitions(wincust_tests PRIVATE CRASH_CHILD_PATH=L"$<TARGET_FILE:crash_child>")
-add_dependencies(wincust_tests crash_child)
+target_link_libraries(wincust_tests PRIVATE wincust_pipe)
+target_compile_definitions(wincust_tests PRIVATE
+  CRASH_CHILD_PATH=L"$<TARGET_FILE:crash_child>"
+  ENGINE_TEST_HOST_PATH=L"$<TARGET_FILE:engine_test_host>")
+add_dependencies(wincust_tests crash_child engine_test_host)
 add_test(NAME wincust_tests COMMAND wincust_tests)
+set_tests_properties(wincust_tests PROPERTIES TIMEOUT 180)

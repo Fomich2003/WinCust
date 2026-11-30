@@ -1,0 +1,243 @@
+// WinCustEngine: owns the settings, the rollback countdown and the tray icon.
+// Built a second time with WINCUST_TEST_HOST, which can only reach the test registry key.
+#include <windows.h>
+#include <shellapi.h>
+#include <shlobj.h>
+
+#include <filesystem>
+#include <memory>
+#include <mutex>
+#include <string>
+
+#include "autostart.h"
+#include "engine_service.h"
+#include "pipe_server.h"
+
+namespace {
+
+using namespace wincust;
+
+constexpr UINT kMsgTray = WM_APP + 1;
+constexpr UINT kMsgRearm = WM_APP + 2;
+constexpr UINT_PTR kTickTimer = 1;
+constexpr UINT kTrayId = 1;
+enum MenuId : UINT { kMenuOpen = 1, kMenuUndo, kMenuRestore, kMenuExit };
+
+struct App {
+    std::mutex mutex;  // guards service: the pipe thread and the window thread both use it
+    std::unique_ptr<EngineService> service;
+    HWND window = nullptr;
+    UINT taskbarCreated = 0;
+    bool tray = true;
+};
+App g;
+
+// Tells Explorer to pick up changed settings. Runs on a pool thread: broadcasting can take a while.
+void CALLBACK broadcastChange(PTP_CALLBACK_INSTANCE, void*) {
+    for (const wchar_t* area : {L"ImmersiveColorSet", L"TraySettings"}) {
+        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(area),
+                            SMTO_ABORTIFHUNG, 200, nullptr);
+    }
+}
+
+std::filesystem::path dataDir() {
+    PWSTR path = nullptr;
+    std::filesystem::path dir;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &path))) dir = path;
+    CoTaskMemFree(path);
+    return dir.empty() ? dir : dir / L"WinCust";
+}
+
+void addTrayIcon() {
+    if (!g.tray) return;
+    NOTIFYICONDATAW icon{sizeof(icon)};
+    icon.hWnd = g.window;
+    icon.uID = kTrayId;
+    icon.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    icon.uCallbackMessage = kMsgTray;
+    icon.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    wcscpy_s(icon.szTip, L"WinCust");
+    Shell_NotifyIconW(NIM_ADD, &icon);
+}
+
+void removeTrayIcon() {
+    NOTIFYICONDATAW icon{sizeof(icon)};
+    icon.hWnd = g.window;
+    icon.uID = kTrayId;
+    Shell_NotifyIconW(NIM_DELETE, &icon);
+}
+
+void openWindow() {
+    std::wstring self(32768, L'\0');
+    self.resize(GetModuleFileNameW(nullptr, self.data(), static_cast<DWORD>(self.size())));
+    const auto exe = std::filesystem::path(self).parent_path() / L"WinCust.exe";
+    ShellExecuteW(nullptr, L"open", exe.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+void restoreFromTray() {
+    ApplyService::RestoreReport report;
+    {
+        std::lock_guard lock(g.mutex);
+        report = g.service->restoreAll(false);
+    }
+    if (report.done || report.changedOutside.empty()) return;
+    const int answer = MessageBoxW(g.window,
+                                   L"Some settings were changed outside WinCust. Overwrite them with the original values?",
+                                   L"WinCust", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+    if (answer != IDYES) return;
+    std::lock_guard lock(g.mutex);
+    g.service->restoreAll(true);
+}
+
+void showMenu() {
+    const HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, kMenuOpen, L"Open WinCust");
+    AppendMenuW(menu, MF_STRING, kMenuUndo, L"Undo last change");
+    AppendMenuW(menu, MF_STRING, kMenuRestore, L"Return everything");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kMenuExit, L"Exit");
+    {
+        std::lock_guard lock(g.mutex);
+        EnableMenuItem(menu, kMenuUndo, g.service->needsTick() ? MF_ENABLED : MF_GRAYED);
+    }
+    POINT at{};
+    GetCursorPos(&at);
+    SetForegroundWindow(g.window);
+    const UINT chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, at.x, at.y, 0, g.window, nullptr);
+    DestroyMenu(menu);
+
+    switch (chosen) {
+        case kMenuOpen:
+            openWindow();
+            break;
+        case kMenuUndo: {
+            std::lock_guard lock(g.mutex);
+            g.service->shutdown();
+            break;
+        }
+        case kMenuRestore:
+            restoreFromTray();
+            break;
+        case kMenuExit:
+            DestroyWindow(g.window);
+            break;
+    }
+}
+
+LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == g.taskbarCreated && g.taskbarCreated != 0) {
+        addTrayIcon();  // Explorer restarted
+        return 0;
+    }
+    switch (message) {
+        case kMsgRearm: {
+            std::lock_guard lock(g.mutex);
+            if (g.service->needsTick()) SetTimer(window, kTickTimer, 250, nullptr);
+            return 0;
+        }
+        case WM_TIMER: {
+            std::lock_guard lock(g.mutex);
+            g.service->tick();
+            if (!g.service->needsTick()) KillTimer(window, kTickTimer);  // no timer while idle
+            return 0;
+        }
+        case kMsgTray:
+            if (LOWORD(lParam) == WM_RBUTTONUP) showMenu();
+            if (LOWORD(lParam) == WM_LBUTTONDBLCLK) openWindow();
+            return 0;
+        case WM_ENDSESSION:
+            if (wParam) {
+                std::lock_guard lock(g.mutex);
+                g.service->shutdown();
+            }
+            return 0;
+        case WM_DESTROY:
+            removeTrayIcon();
+            PostQuitMessage(0);
+            return 0;
+        default:
+            return DefWindowProcW(window, message, wParam, lParam);
+    }
+}
+
+struct Options {
+    RegistryRoot root;
+    std::filesystem::path dir;
+    std::wstring pipe;
+    uint64_t countdownMs = 15000;
+};
+
+int runEngine(HINSTANCE instance, Options options) {
+    EngineService::Hooks hooks;
+    hooks.nowMs = [] { return GetTickCount64(); };
+    hooks.countdownMs = options.countdownMs;
+#ifndef WINCUST_TEST_HOST
+    hooks.settingsChanged = [] { TrySubmitThreadpoolCallback(broadcastChange, nullptr, nullptr); };
+    hooks.autostartGet = autostartEnabled;
+    hooks.autostartSet = setAutostart;
+#endif
+    g.service = std::make_unique<EngineService>(std::move(options.root), std::move(options.dir), std::move(hooks));
+    g.service->start();
+
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = windowProc;
+    wc.hInstance = instance;
+    wc.lpszClassName = L"WinCustEngine";
+    if (!RegisterClassW(&wc)) return 1;
+    g.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    // A hidden top-level window: message-only windows do not receive WM_ENDSESSION.
+    g.window = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"WinCust", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
+                               instance, nullptr);
+    if (!g.window) return 1;
+
+    PipeServer server(std::move(options.pipe), [](const std::string& line) {
+        std::string reply;
+        {
+            std::lock_guard lock(g.mutex);
+            reply = g.service->handleMessage(line);
+        }
+        PostMessageW(g.window, kMsgRearm, 0, 0);
+        return reply;
+    });
+    if (!server.start()) {
+        DestroyWindow(g.window);
+        return 1;
+    }
+    addTrayIcon();
+    PostMessageW(g.window, kMsgRearm, 0, 0);
+
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    server.stop();
+    g.service->shutdown();
+    return 0;
+}
+
+}  // namespace
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+#ifdef WINCUST_TEST_HOST
+    if (__argc != 5) return 2;
+    const std::wstring prefix = __wargv[1];
+    if (!prefix.starts_with(LR"(Software\WinCust\Test\)")) return 3;
+    g.tray = false;
+    return runEngine(instance, {RegistryRoot(prefix), __wargv[2], __wargv[3], std::stoull(__wargv[4])});
+#else
+    const std::filesystem::path dir = dataDir();
+    const std::wstring pipe = userPipeName();
+    if (dir.empty() || pipe.empty()) return 1;
+
+    if (__argc == 2 && std::wstring_view(__wargv[1]) == L"--restore") {
+        ApplyService service(RegistryRoot(), dir, [] { broadcastChange(nullptr, nullptr); });
+        return service.restoreOriginal(false).done ? 0 : 1;
+    }
+
+    const std::wstring mutexName = L"Local\\WinCustEngine-" + currentUserSid();
+    const HANDLE single = CreateMutexW(nullptr, TRUE, mutexName.c_str());
+    if (!single || GetLastError() == ERROR_ALREADY_EXISTS) return 0;
+    return runEngine(instance, {RegistryRoot(), dir, pipe, 15000});
+#endif
+}
