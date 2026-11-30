@@ -1,0 +1,11 @@
+.superpowers/
+.impeccable/
+.playwright-mcp/
+bin/
+build/
+out/
+node_modules/
+dist/
+.vs/
+*.user
+.env*
