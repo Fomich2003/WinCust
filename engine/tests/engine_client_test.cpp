@@ -1,6 +1,7 @@
 #include <windows.h>
 
 #include <doctest/doctest.h>
+#include <sddl.h>
 
 #include <memory>
 
@@ -67,6 +68,34 @@ TEST_CASE("a server that is not our engine gets nothing") {
     EngineClient client(std::move(o));
     CHECK_FALSE(client.request("a").has_value());
     CHECK(calls == 0);
+}
+
+TEST_CASE("a pipe owned by someone else gets nothing") {
+    // Only an elevated process may name Administrators as owner, so this runs fully on CI and is skipped elsewhere.
+    const auto name = clientPipeName();
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    REQUIRE(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"O:BAD:(A;;GA;;;WD)", SDDL_REVISION_1, &sd, nullptr));
+    SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
+    const HANDLE pipe = CreateNamedPipeW(name.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE, 1, 4096, 4096, 0, &sa);
+    const DWORD error = GetLastError();
+    LocalFree(sd);
+    if (pipe == INVALID_HANDLE_VALUE) {
+        MESSAGE("skipped, cannot set a foreign owner: " << error);
+        return;
+    }
+    bool asked = false;
+    auto o = options(name);
+    o.trusted = [&](DWORD) {
+        asked = true;
+        return true;
+    };
+    EngineClient client(std::move(o));
+    CHECK_FALSE(client.request("a").has_value());
+    CHECK_FALSE(asked);
+    DWORD waiting = 0;
+    PeekNamedPipe(pipe, nullptr, 0, nullptr, &waiting, nullptr);
+    CHECK(waiting == 0);  // nothing was sent
+    CloseHandle(pipe);
 }
 
 TEST_CASE("a missing engine is started") {

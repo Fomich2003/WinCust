@@ -46,7 +46,8 @@ bool PipeServer::start() {
     if (sid.empty() || name_.empty()) return false;
 
     PSECURITY_DESCRIPTOR sd = nullptr;
-    const std::wstring sddl = L"D:P(A;;GA;;;" + sid + L")";
+    // The owner is named too: the client checks it, and only this user can create a pipe owned by this user.
+    const std::wstring sddl = L"O:" + sid + L"D:P(A;;GA;;;" + sid + L")";
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) return false;
     SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
     pipe_ = CreateNamedPipeW(name_.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,

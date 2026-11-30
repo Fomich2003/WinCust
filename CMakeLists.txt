@@ -61,7 +61,7 @@ FetchContent_MakeAvailable(webview2)
 
 add_library(wincust_client STATIC shell/engine_client.cpp)
 target_include_directories(wincust_client PUBLIC shell)
-target_link_libraries(wincust_client PUBLIC wincust_core)
+target_link_libraries(wincust_client PUBLIC wincust_pipe)
 
 add_executable(WinCust WIN32 shell/main.cpp engine/app/engine.manifest)
 target_include_directories(WinCust SYSTEM PRIVATE ${webview2_SOURCE_DIR}/build/native/include)

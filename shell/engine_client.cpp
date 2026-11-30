@@ -1,10 +1,34 @@
 #include "engine_client.h"
 
+#include <aclapi.h>
+#include <sddl.h>
+
 #include <utility>
 
 #include "engine_service.h"
+#include "pipe_server.h"
 
 namespace wincust {
+
+namespace {
+
+// Another user can run the same engine program, but cannot create a pipe that is owned by us.
+bool ownedByCurrentUser(HANDLE pipe) {
+    const std::wstring expected = currentUserSid();
+    PSID owner = nullptr;
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    if (expected.empty() || GetSecurityInfo(pipe, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION, &owner, nullptr, nullptr,
+                                            nullptr, &descriptor) != ERROR_SUCCESS) {
+        return false;
+    }
+    LPWSTR text = nullptr;
+    const bool same = owner && ConvertSidToStringSidW(owner, &text) && expected == text;
+    if (text) LocalFree(text);
+    LocalFree(descriptor);
+    return same;
+}
+
+}  // namespace
 
 EngineClient::EngineClient(Options options) : options_(std::move(options)) {}
 
@@ -34,7 +58,7 @@ bool EngineClient::connect() {
         Sleep(50);
     }
     ULONG pid = 0;
-    if (!GetNamedPipeServerProcessId(pipe_, &pid) || !options_.trusted(pid)) {
+    if (!ownedByCurrentUser(pipe_) || !GetNamedPipeServerProcessId(pipe_, &pid) || !options_.trusted(pid)) {
         close();
         return false;
     }
