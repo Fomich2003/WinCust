@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <wtsapi32.h>
 
 #include <filesystem>
 #include <memory>
@@ -17,6 +18,7 @@
 #include "installed_apps.h"
 #include "pipe_server.h"
 #include "system_actions.h"
+#include "widgets/widget_manager.h"
 
 namespace {
 
@@ -24,13 +26,17 @@ using namespace wincust;
 
 constexpr UINT kMsgTray = WM_APP + 1;
 constexpr UINT kMsgRearm = WM_APP + 2;
+constexpr UINT kMsgConfig = WM_APP + 3;
+constexpr UINT kMsgEdit = WM_APP + 4;
 constexpr UINT_PTR kTickTimer = 1;
+constexpr UINT_PTR kWidgetTimer = 2;
 constexpr UINT kTrayId = 1;
 enum MenuId : UINT { kMenuOpen = 1, kMenuUndo, kMenuRestore, kMenuExit };
 
 struct App {
     std::mutex mutex;  // guards service: the pipe thread and the window thread both use it
     std::unique_ptr<EngineService> service;
+    std::unique_ptr<WidgetManager> widgets;  // window thread only
     HWND window = nullptr;
     UINT taskbarCreated = 0;
     bool tray = true;
@@ -129,6 +135,29 @@ void showMenu() {
     }
 }
 
+// Called on the window thread when the user dropped a widget at a new place.
+void saveWidgetPlace(bool clock, int x, int y) {
+    std::lock_guard lock(g.mutex);
+    Config config = g.service->config();
+    if (clock) {
+        config.clock.x = x;
+        config.clock.y = y;
+    } else {
+        config.system.x = x;
+        config.system.y = y;
+    }
+    g.service->setConfig(config);
+}
+
+void applyWidgets() {
+    Config config;
+    {
+        std::lock_guard lock(g.mutex);
+        config = g.service->config();
+    }
+    g.widgets->apply(config);
+}
+
 LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     if (message == g.taskbarCreated && g.taskbarCreated != 0) {
         addTrayIcon();  // Explorer restarted
@@ -140,7 +169,35 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             if (g.service->needsTick()) SetTimer(window, kTickTimer, 250, nullptr);
             return 0;
         }
+        case kMsgConfig:
+            if (g.widgets) applyWidgets();
+            return 0;
+        case kMsgEdit:
+            if (g.widgets) g.widgets->setEditing(wParam != 0);
+            return 0;
+        case WM_DISPLAYCHANGE:
+            if (g.widgets) g.widgets->onDisplayChange();
+            return 0;
+        case WM_TIMECHANGE:
+            if (g.widgets) g.widgets->onTimer();
+            return 0;
+        case WM_WTSSESSION_CHANGE:
+            if (g.widgets && wParam == WTS_SESSION_LOCK) g.widgets->setLocked(true);
+            if (g.widgets && wParam == WTS_SESSION_UNLOCK) g.widgets->setLocked(false);
+            return 0;
+        case WM_POWERBROADCAST:
+            if (wParam == PBT_POWERSETTINGCHANGE && g.widgets) {
+                const auto* setting = reinterpret_cast<const POWERBROADCAST_SETTING*>(lParam);
+                if (IsEqualGUID(setting->PowerSetting, GUID_CONSOLE_DISPLAY_STATE) && setting->DataLength >= sizeof(DWORD)) {
+                    g.widgets->setDisplayOff(*reinterpret_cast<const DWORD*>(setting->Data) == 0);
+                }
+            }
+            return TRUE;
         case WM_TIMER: {
+            if (wParam == kWidgetTimer) {
+                if (g.widgets) g.widgets->onTimer();
+                return 0;
+            }
             std::lock_guard lock(g.mutex);
             g.service->tick();
             if (!g.service->needsTick()) KillTimer(window, kTickTimer);  // no timer while idle
@@ -157,6 +214,7 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             }
             return 0;
         case WM_DESTROY:
+            WTSUnRegisterSessionNotification(window);
             removeTrayIcon();
             PostQuitMessage(0);
             return 0;
@@ -176,6 +234,8 @@ int runEngine(HINSTANCE instance, Options options) {
     EngineService::Hooks hooks;
     hooks.nowMs = [] { return GetTickCount64(); };
     hooks.countdownMs = options.countdownMs;
+    hooks.configChanged = [](const Config&) { PostMessageW(g.window, kMsgConfig, 0, 0); };
+    hooks.editWidgets = [](bool on) { PostMessageW(g.window, kMsgEdit, on ? 1 : 0, 0); };
 #ifndef WINCUST_TEST_HOST
     hooks.settingsChanged = [] { TrySubmitThreadpoolCallback(broadcastChange, nullptr, nullptr); };
     hooks.autostartGet = autostartEnabled;
@@ -213,12 +273,17 @@ int runEngine(HINSTANCE instance, Options options) {
         }
         PostMessageW(g.window, kMsgRearm, 0, 0);
         return reply;
-    });
+    }, [] { PostMessageW(g.window, kMsgEdit, 0, 0); });  // a closed window must not leave the widgets movable
     if (!server.start()) {
         DestroyWindow(g.window);
         return 1;
     }
     addTrayIcon();
+    g.widgets = std::make_unique<WidgetManager>(instance, g.window, kWidgetTimer, saveWidgetPlace);
+    applyWidgets();
+    WTSRegisterSessionNotification(g.window, NOTIFY_FOR_THIS_SESSION);
+    const HPOWERNOTIFY power =
+        RegisterPowerSettingNotification(g.window, &GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
     PostMessageW(g.window, kMsgRearm, 0, 0);
 
     MSG message;
@@ -227,6 +292,8 @@ int runEngine(HINSTANCE instance, Options options) {
         DispatchMessageW(&message);
     }
     server.stop();
+    if (power) UnregisterPowerSettingNotification(power);
+    g.widgets.reset();
     g.service->shutdown();
     return 0;
 }

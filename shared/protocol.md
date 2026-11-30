@@ -10,6 +10,7 @@ One JSON object per line, UTF-8, at most 64 KB. Every request has an integer `id
 | `restoreAll` | `overwriteOutside` (bool, optional) | `changedOutside`, `failed` |
 | `getConfig` | | `config`, `autostart` |
 | `setConfig` | `config`, `autostart` (bool, optional) | |
+| `editWidgets` | `on` (bool): widgets can be dragged; ends when the UI disconnects | |
 | `installedApps` | | `apps` (`id`, `name`, `version`, `replaced`) |
 | `uninstallApp` | `app` (known id), `confirm: true` | |
 | `accounts` | | `accounts` (`name`, `current`) |

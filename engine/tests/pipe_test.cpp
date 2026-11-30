@@ -2,8 +2,11 @@
 
 #include <doctest/doctest.h>
 
+#include <atomic>
 #include <nlohmann/json.hpp>
+#include <vector>
 
+#include "atomic_file.h"
 #include "engine_service.h"
 #include "pipe_server.h"
 #include "test_env.h"
@@ -114,6 +117,21 @@ TEST_CASE("a line without an end is cut off and the client is dropped") {
     CHECK(next.readLine() == "x");
 }
 
+TEST_CASE("the server notices that a client left") {
+    const auto name = testPipeName();
+    std::atomic<int> left = 0;
+    PipeServer server(name, echo, [&] { ++left; });
+    REQUIRE(server.start());
+    {
+        Client client(name);
+        REQUIRE(client.write("a\n"));
+        CHECK(client.readLine() == "re:a");
+        CHECK(left == 0);
+    }
+    for (int i = 0; i < 100 && left == 0; ++i) Sleep(20);
+    CHECK(left == 1);
+}
+
 TEST_CASE("a taken name is refused") {
     const auto name = testPipeName();
     PipeServer first(name, echo);
@@ -130,6 +148,67 @@ TEST_CASE("stop returns while a client is connected and silent") {
     REQUIRE(client.connected());
     server.stop();
     CHECK(client.readLine().empty());
+}
+
+namespace {
+
+struct Found {
+    DWORD pid;
+    std::vector<HWND> windows;
+};
+
+BOOL CALLBACK collectWidget(HWND window, LPARAM out) {
+    auto* found = reinterpret_cast<Found*>(out);
+    DWORD pid = 0;
+    wchar_t name[64] = L"";
+    GetWindowThreadProcessId(window, &pid);
+    GetClassNameW(window, name, ARRAYSIZE(name));
+    if (pid == found->pid && wcscmp(name, L"WinCustWidget") == 0) found->windows.push_back(window);
+    return TRUE;
+}
+
+}  // namespace
+
+TEST_CASE("enabled widgets get windows that let clicks through and never take focus") {
+    TestEnv env;
+    REQUIRE(writeFileAtomic(env.dir / "config.json", R"({"clock":{"enabled":true},"system":{"enabled":true}})"));
+    const auto name = testPipeName();
+    std::wstring cmd = L"\"" + std::wstring(ENGINE_TEST_HOST_PATH) + L"\" \"" + env.prefix + L"\\\" \"" +
+                       env.dir.wstring() + L"\" " + name + L" 1500";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    REQUIRE(CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi));
+    Client client(name);
+    CHECK(client.connected());
+
+    Found found{pi.dwProcessId, {}};
+    for (int i = 0; i < 100 && found.windows.size() < 2; ++i) {
+        Sleep(50);
+        found.windows.clear();
+        EnumWindows(collectWidget, reinterpret_cast<LPARAM>(&found));
+    }
+    CHECK(found.windows.size() == 2);
+    for (const HWND window : found.windows) {
+        const LONG_PTR style = GetWindowLongPtrW(window, GWL_EXSTYLE);
+        CHECK((style & WS_EX_TRANSPARENT) != 0);
+        CHECK((style & WS_EX_NOACTIVATE) != 0);
+        CHECK((style & WS_EX_TOOLWINDOW) != 0);
+        CHECK((style & WS_EX_TOPMOST) == 0);
+    }
+
+    // Turning them off removes the windows.
+    CHECK(client.write("{\"id\":1,\"cmd\":\"setConfig\",\"config\":{}}\n"));
+    for (int i = 0; i < 100 && !found.windows.empty(); ++i) {
+        Sleep(50);
+        found.windows.clear();
+        EnumWindows(collectWidget, reinterpret_cast<LPARAM>(&found));
+    }
+    CHECK(found.windows.empty());
+
+    TerminateProcess(pi.hProcess, 0);
+    WaitForSingleObject(pi.hProcess, 5000);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
 }
 
 TEST_CASE("the engine process rolls back after the client is gone") {

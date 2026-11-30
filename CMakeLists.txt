@@ -25,6 +25,7 @@ add_library(wincust_core STATIC
   engine/core/engine_service.cpp
   engine/core/installed_apps.cpp
   engine/core/pcinfo.cpp
+  engine/core/placement.cpp
   engine/core/registry.cpp
   engine/core/settings.cpp
   engine/core/snapshot.cpp
@@ -37,17 +38,26 @@ add_library(wincust_pipe STATIC engine/app/pipe_server.cpp)
 target_include_directories(wincust_pipe PUBLIC engine/app)
 target_link_libraries(wincust_pipe PUBLIC wincust_core)
 
-add_executable(WinCustEngine WIN32 engine/app/main.cpp engine/app/autostart.cpp engine/app/system_actions.cpp engine/app/engine.manifest)
-target_link_libraries(WinCustEngine PRIVATE wincust_pipe shell32 ole32)
+set(ENGINE_SOURCES
+  engine/app/main.cpp
+  engine/app/autostart.cpp
+  engine/app/system_actions.cpp
+  engine/app/widgets/widget_manager.cpp
+  engine/app/widgets/widget_window.cpp
+  engine/app/engine.manifest)
+set(ENGINE_LIBRARIES wincust_pipe shell32 ole32 d2d1 dwrite wtsapi32)
+
+add_executable(WinCustEngine WIN32 ${ENGINE_SOURCES})
+target_link_libraries(WinCustEngine PRIVATE ${ENGINE_LIBRARIES})
 
 enable_testing()
 
 add_executable(crash_child engine/tests/crash_child.cpp)
 target_link_libraries(crash_child PRIVATE wincust_core)
 
-add_executable(engine_test_host WIN32 engine/app/main.cpp engine/app/autostart.cpp engine/app/system_actions.cpp engine/app/engine.manifest)
+add_executable(engine_test_host WIN32 ${ENGINE_SOURCES})
 target_compile_definitions(engine_test_host PRIVATE WINCUST_TEST_HOST)
-target_link_libraries(engine_test_host PRIVATE wincust_pipe shell32 ole32)
+target_link_libraries(engine_test_host PRIVATE ${ENGINE_LIBRARIES})
 
 add_executable(wincust_tests
   engine/tests/main.cpp
@@ -55,6 +65,7 @@ add_executable(wincust_tests
   engine/tests/apply_test.cpp
   engine/tests/installed_apps_test.cpp
   engine/tests/pipe_test.cpp
+  engine/tests/placement_test.cpp
   engine/tests/protocol_test.cpp
   engine/tests/settings_test.cpp
   engine/tests/snapshot_test.cpp)

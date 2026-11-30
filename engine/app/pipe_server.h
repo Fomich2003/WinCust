@@ -18,7 +18,8 @@ class PipeServer {
 public:
     using Handler = std::function<std::string(const std::string& line)>;
 
-    PipeServer(std::wstring name, Handler handler);
+    // `left` is called on the server thread when a client is gone.
+    PipeServer(std::wstring name, Handler handler, std::function<void()> left = [] {});
     ~PipeServer();
     PipeServer(const PipeServer&) = delete;
     PipeServer& operator=(const PipeServer&) = delete;
@@ -35,6 +36,7 @@ private:
 
     std::wstring name_;
     Handler handler_;
+    std::function<void()> left_;
     HANDLE pipe_ = INVALID_HANDLE_VALUE;
     HANDLE stopEvent_ = nullptr;
     HANDLE ioEvent_ = nullptr;

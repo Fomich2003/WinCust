@@ -108,6 +108,14 @@ std::string EngineService::handleMessage(std::string_view line) {
             reply = {{"ok", true}, {"config", config_.toJson()}, {"autostart", hooks_.autostartGet()}};
         } else if (name == "setConfig") {
             reply = changeConfig(message);
+        } else if (name == "editWidgets") {
+            const auto on = message.find("on");
+            if (on == message.end() || !on->is_boolean()) {
+                reply = fail("badMessage");
+            } else {
+                hooks_.editWidgets(on->get<bool>());
+                reply = {{"ok", true}};
+            }
         } else if (name == "pcInfo") {
             reply = {{"ok", true}, {"pc", hooks_.pcInfo()}};
         } else if (name == "advice") {

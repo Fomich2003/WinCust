@@ -197,6 +197,22 @@ TEST_CASE("setConfig without autostart leaves autostart alone") {
     CHECK(f.autostart);
 }
 
+TEST_CASE("editWidgets passes the switch on and refuses anything else") {
+    TestEnv env;
+    std::vector<bool> seen;
+    EngineService::Hooks h;
+    h.nowMs = [] { return uint64_t{1}; };
+    h.editWidgets = [&](bool on) { seen.push_back(on); };
+    EngineService service(env.root(), env.dir, h);
+    service.start();
+    const auto ok = [&](const char* line) { return json::parse(service.handleMessage(line)).at("ok") == true; };
+    CHECK(ok(R"({"id":1,"cmd":"editWidgets","on":true})"));
+    CHECK(ok(R"({"id":1,"cmd":"editWidgets","on":false})"));
+    CHECK_FALSE(ok(R"({"id":1,"cmd":"editWidgets"})"));
+    CHECK_FALSE(ok(R"({"id":1,"cmd":"editWidgets","on":1})"));
+    CHECK(seen == std::vector<bool>{true, false});
+}
+
 TEST_CASE("removing an app and restarting need an explicit confirmation") {
     TestEnv env;
     std::vector<std::string> removed;

@@ -20,6 +20,7 @@ public:
     struct Hooks {
         std::function<void()> settingsChanged = [] {};
         std::function<void(const Config&)> configChanged = [](const Config&) {};
+        std::function<void(bool)> editWidgets = [](bool) {};
         std::function<bool()> autostartGet = [] { return false; };
         std::function<bool(bool)> autostartSet = [](bool) { return false; };
         std::function<nlohmann::json()> pcInfo = [] { return nlohmann::json::object(); };

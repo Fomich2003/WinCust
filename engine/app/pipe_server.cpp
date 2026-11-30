@@ -34,7 +34,8 @@ std::wstring userPipeName() {
     return LR"(\\.\pipe\WinCust-)" + std::to_wstring(session) + L"-" + sid;
 }
 
-PipeServer::PipeServer(std::wstring name, Handler handler) : name_(std::move(name)), handler_(std::move(handler)) {}
+PipeServer::PipeServer(std::wstring name, Handler handler, std::function<void()> left)
+    : name_(std::move(name)), handler_(std::move(handler)), left_(std::move(left)) {}
 
 PipeServer::~PipeServer() {
     stop();
@@ -80,7 +81,10 @@ void PipeServer::run() {
         DWORD bytes = 0;
         const BOOL connected = ConnectNamedPipe(pipe_, &io);
         const bool served = connected || GetLastError() == ERROR_PIPE_CONNECTED || finishIo(FALSE, io, bytes);
-        if (served) serveClient();
+        if (served) {
+            serveClient();
+            left_();
+        }
         DisconnectNamedPipe(pipe_);
         // A pipe that keeps failing must not burn CPU: wait a moment, or leave at once when stopping.
         if (!served) WaitForSingleObject(stopEvent_, 250);
