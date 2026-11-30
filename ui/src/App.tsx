@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Choice, Toggle } from './controls';
+import type { Config, Engine, EngineState } from './engine';
+import { changedValues, currentValue, type Draft, type Language, pickLanguage, translator } from './model';
+import { Safety } from './pages/Safety';
+import { Wizard } from './pages/Wizard';
+import { Preview } from './Preview';
+
+interface Props {
+  engine: Engine;
+  systemLanguage: string;
+  pollMs?: number;
+}
+
+type Tab = 'taskbar' | 'theme' | 'safety';
+
+export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
+  const [state, setState] = useState<EngineState | null>(null);
+  const [config, setConfig] = useState<Config | null>(null);
+  const [draft, setDraft] = useState<Draft>({});
+  const [tab, setTab] = useState<Tab>('taskbar');
+  const [offline, setOffline] = useState(false);
+  const [applyFailed, setApplyFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const language = pickLanguage(config?.language ?? '', systemLanguage);
+  const t = translator(language);
+
+  const refresh = useCallback(async () => {
+    try {
+      const reply = await engine.send('getState');
+      if (!reply.ok) throw new Error(reply.error);
+      setState(reply as unknown as EngineState);
+      setOffline(false);
+    } catch {
+      setOffline(true);
+    }
+  }, [engine]);
+
+  useEffect(() => {
+    void refresh();
+    engine
+      .send('getConfig')
+      .then((reply) => (reply.ok ? setConfig(reply.config as Config) : setOffline(true)))
+      .catch(() => setOffline(true));
+  }, [engine, refresh]);
+
+  // The engine owns the countdown, so the window only asks for news while one is running.
+  const pending = state?.pending ?? false;
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => void refresh(), pollMs);
+    return () => clearInterval(timer);
+  }, [pending, pollMs, refresh]);
+
+  const run = async (cmd: string, payload?: Record<string, unknown>) => {
+    setBusy(true);
+    try {
+      const reply = await engine.send(cmd, payload);
+      setApplyFailed(cmd === 'apply' && !reply.ok);
+      if (reply.ok) setDraft({});
+      await refresh();
+    } catch {
+      setOffline(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveConfig = async (next: Config) => {
+    setConfig(next);
+    await engine.send('setConfig', { config: next }).catch(() => setOffline(true));
+  };
+
+  if (offline) return <p role="alert" className="notice">{t('engineError')}</p>;
+  if (!state || !config) return null;
+
+  if (!config.wizardDone) {
+    return (
+      <Wizard
+        engine={engine}
+        language={language}
+        onLanguage={(next: Language) => setConfig({ ...config, language: next })}
+        onDone={() => void saveConfig({ ...config, language, wizardDone: true })}
+      />
+    );
+  }
+
+  const get = (id: string) => draft[id] ?? currentValue(state, id);
+  const set = (id: string, value: number) => setDraft((d) => ({ ...d, [id]: value }));
+  const toggle = (id: string) => ({ checked: get(id) === 1, onChange: (on: boolean) => set(id, on ? 1 : 0) });
+  const mode = [
+    { value: 1, label: t('light') },
+    { value: 0, label: t('dark') },
+  ];
+  const changes = changedValues(state, draft);
+  const count = Object.keys(changes).length;
+
+  return (
+    <main>
+      {state.rollbackProblem && <p role="alert" className="notice">{t('rollbackProblem')}</p>}
+      <nav role="tablist" aria-label="WinCust">
+        {([['taskbar', 'tabTaskbar'], ['theme', 'tabTheme'], ['safety', 'tabSafety']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+            {t(label)}
+          </button>
+        ))}
+      </nav>
+
+      <div className="settings" role="tabpanel">
+        {tab === 'taskbar' && (
+          <>
+            <Choice
+              label={t('alignment')}
+              value={get('taskbar.alignment')}
+              options={[
+                { value: 0, label: t('left') },
+                { value: 1, label: t('center') },
+              ]}
+              onChange={(value) => set('taskbar.alignment', value)}
+            />
+            <Choice
+              label={t('search')}
+              value={get('taskbar.search')}
+              options={[
+                { value: 0, label: t('searchHidden') },
+                { value: 1, label: t('searchIcon') },
+                { value: 2, label: t('searchBox') },
+                { value: 3, label: t('searchIconLabel') },
+              ]}
+              onChange={(value) => set('taskbar.search', value)}
+            />
+            <Toggle label={t('seconds')} {...toggle('taskbar.seconds')} />
+            <Toggle label={t('taskView')} {...toggle('taskbar.taskView')} />
+          </>
+        )}
+        {tab === 'theme' && (
+          <>
+            <Choice label={t('appsMode')} value={get('theme.apps')} options={mode} onChange={(v) => set('theme.apps', v)} />
+            <Choice label={t('systemMode')} value={get('theme.system')} options={mode} onChange={(v) => set('theme.system', v)} />
+            <Toggle label={t('transparency')} {...toggle('theme.transparency')} />
+            <Toggle label={t('accent')} {...toggle('theme.accentOnTaskbar')} />
+          </>
+        )}
+        {tab === 'safety' && <Safety engine={engine} t={t} onChanged={refresh} />}
+      </div>
+
+      <Preview get={get} t={t} />
+
+      <footer>
+        {pending ? (
+          <>
+            <span role="status">{t('countdown', { seconds: state.secondsLeft })}</span>
+            <button type="button" disabled={busy} onClick={() => void run('undo')}>{t('undo')}</button>
+            <button type="button" className="primary" disabled={busy} onClick={() => void run('keep')}>{t('keep')}</button>
+          </>
+        ) : (
+          <>
+            <span role="status">
+              {applyFailed ? t('applyFailed') : count > 0 ? t('changes', { count }) : t('noChanges')}
+            </span>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || count === 0}
+              onClick={() => void run('apply', { values: changes })}
+            >
+              {t('apply')}
+            </button>
+          </>
+        )}
+      </footer>
+    </main>
+  );
+}

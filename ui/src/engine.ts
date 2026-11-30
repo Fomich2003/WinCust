@@ -1,0 +1,39 @@
+// Talks to WinCustEngine. The message format is described in shared/protocol.md.
+
+export interface SettingState {
+  value: number | null; // null: not set in the registry, Windows uses its default
+  min: number;
+  max: number;
+}
+
+export interface EngineState {
+  settings: Record<string, SettingState>;
+  pending: boolean;
+  secondsLeft: number;
+  rollbackProblem: boolean;
+}
+
+export interface InstalledApp {
+  id: string;
+  name: string;
+  version: string;
+  replaced: boolean; // WinCust already does what this app does
+}
+
+export interface Account {
+  name: string;
+  current: boolean;
+}
+
+export interface Config {
+  language: '' | 'uk' | 'en';
+  wizardDone: boolean;
+  clock: { enabled: boolean; x: number; y: number; size: number; showDate: boolean; showSeconds: boolean };
+  system: { enabled: boolean; x: number; y: number };
+}
+
+export type Reply = { ok: boolean; error?: string } & Record<string, unknown>;
+
+export interface Engine {
+  send(cmd: string, payload?: Record<string, unknown>): Promise<Reply>;
+}

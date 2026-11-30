@@ -1,0 +1,17 @@
+# UI to engine protocol
+
+One JSON object per line, UTF-8, at most 64 KB. Every request has an integer `id` and a `cmd`; the reply repeats the `id` and has `ok`. A failed reply has `error`.
+
+| cmd | Request fields | Reply fields |
+|---|---|---|
+| `getState` | | `settings` (id -> `value` or null, `min`, `max`), `pending`, `secondsLeft`, `rollbackProblem` |
+| `apply` | `values` (setting id -> integer) | `secondsLeft`; on failure `failedId` |
+| `keep`, `undo` | | |
+| `restoreAll` | `overwriteOutside` (bool, optional) | `changedOutside`, `failed` |
+| `getConfig` | | `config`, `autostart` |
+| `setConfig` | `config`, `autostart` (bool, optional) | |
+| `installedApps` | | `apps` (`id`, `name`, `version`, `replaced`) — planned, Task 5 |
+| `uninstallApp` | `app` (known id), `confirm: true` | — planned, Task 5 |
+| `accounts` | | `accounts` (`name`, `current`) — planned, Task 5 |
+
+The UI sends setting ids only. The engine rejects unknown ids, wrong types and out-of-range values, and owns the 15 second countdown. While `pending` is true the UI polls `getState`.
