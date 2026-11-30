@@ -44,13 +44,25 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     }
   }, [engine]);
 
-  useEffect(() => {
-    void refresh();
-    engine
-      .send('getConfig')
-      .then((reply) => (reply.ok ? setConfig(reply.config as Config) : setOffline(true)))
-      .catch(() => setOffline(true));
+  const load = useCallback(async () => {
+    try {
+      const reply = await engine.send('getConfig');
+      if (!reply.ok) throw new Error(reply.error);
+      setConfig(reply.config as Config);
+      await refresh();
+    } catch {
+      setOffline(true);
+    }
   }, [engine, refresh]);
+
+  useEffect(() => void load(), [load]);
+
+  // Keep trying: the engine may still be starting, or may have been restarted.
+  useEffect(() => {
+    if (!offline) return;
+    const timer = setInterval(() => void load(), pollMs * 4);
+    return () => clearInterval(timer);
+  }, [offline, pollMs, load]);
 
   // The engine owns the countdown, so the window only asks for news while one is running.
   const pending = state?.pending ?? false;

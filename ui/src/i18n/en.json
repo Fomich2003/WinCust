@@ -27,7 +27,7 @@
   "noChanges": "No changes",
   "changes": "Changes: {count}",
   "applyFailed": "Windows did not accept the change. Everything was put back.",
-  "engineError": "WinCust cannot reach its engine. Close the window and open it again.",
+  "engineError": "WinCust cannot reach its engine. Trying again. If this stays, close the window and open it again.",
   "rollbackProblem": "A previous change could not be rolled back completely. Open the Rollback tab.",
   "restoreTitle": "Return everything",
   "restoreText": "Puts back the values Windows had before WinCust changed them.",
