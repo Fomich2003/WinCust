@@ -92,5 +92,10 @@
   "moveDone": "Done moving",
   "moveHint": "Widgets pause in full-screen games and let clicks through. Apply first, then move them on the desktop.",
   "movingHint": "Drag the widgets on your desktop, then press Done moving.",
-  "sampleDate": "Monday, November 30"
+  "sampleDate": "Monday, November 30",
+  "tabLooks": "Ready-made looks",
+  "looksNote": "Choose a look, then change the details in the other tabs.",
+  "lookNight": "Night minimal",
+  "lookLight": "Light and calm",
+  "lookControl": "Everything in sight"
 }
