@@ -4,6 +4,7 @@ import { afterEach, expect, test } from 'vitest';
 import { App } from './App';
 import type { Config, Engine, Reply } from './engine';
 import { LOOKS } from './looks';
+import { OTHER_WIDGETS } from './testing';
 
 afterEach(cleanup);
 
@@ -40,6 +41,7 @@ function setup() {
     wizardDone: true,
     clock: { enabled: false, x: 5, y: 6, size: 60, showDate: true, showSeconds: false },
     system: { enabled: false, x: 7, y: 8 },
+    ...OTHER_WIDGETS,
   };
   let pending = false;
   const engine: Engine = {

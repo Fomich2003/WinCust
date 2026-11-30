@@ -44,7 +44,7 @@ bool shouldPause(const ActivityState& state) {
 }
 
 std::optional<uint32_t> nextDelayMs(const WidgetPlan& plan, const SYSTEMTIME& now) {
-    if (!plan.clock && !plan.system) return std::nullopt;
+    if (!plan.clock && !plan.fast && !plan.slow) return std::nullopt;
     if (plan.paused) return 5000u;
 
     uint32_t delay = UINT32_MAX;
@@ -53,7 +53,8 @@ std::optional<uint32_t> nextDelayMs(const WidgetPlan& plan, const SYSTEMTIME& no
         const uint32_t intoMinute = now.wSecond * 1000u + intoSecond;
         delay = plan.clockSeconds ? 1000u - intoSecond : 60000u - intoMinute;
     }
-    if (plan.system) delay = std::min(delay, 2000u);
+    if (plan.fast) delay = std::min(delay, 2000u);
+    if (plan.slow) delay = std::min(delay, 60000u);
     return delay;
 }
 

@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import { App } from './App';
 import type { Engine, Reply } from './engine';
+import { OTHER_WIDGETS } from './testing';
 
 afterEach(cleanup);
 
@@ -20,6 +21,7 @@ function setup(pending: boolean) {
             wizardDone: true,
             clock: { enabled: false, x: 0, y: 0, size: 60, showDate: true, showSeconds: false },
             system: { enabled: false, x: 0, y: 0 },
+            ...OTHER_WIDGETS,
           },
         };
       }

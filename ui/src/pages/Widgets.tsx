@@ -1,9 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { Toggle } from '../controls';
 import type { Config, Engine } from '../engine';
-import type { Translate } from '../model';
+import type { TextKey, Translate } from '../model';
 
-export type WidgetSettings = Pick<Config, 'clock' | 'system'>;
+export const SIMPLE_WIDGETS = ['system', 'network', 'disk', 'battery', 'music'] as const;
+export type SimpleWidget = (typeof SIMPLE_WIDGETS)[number];
+export type WidgetSettings = Pick<Config, 'clock' | SimpleWidget>;
+
+export function widgetsOf(config: Config): WidgetSettings {
+  const { clock, system, network, disk, battery, music } = config;
+  return { clock, system, network, disk, battery, music };
+}
+
+// The wanted widgets at the places they have now.
+export function atPlacesOf(wanted: WidgetSettings, now: Config): WidgetSettings {
+  const result = { ...wanted, clock: { ...wanted.clock, x: now.clock.x, y: now.clock.y } };
+  for (const id of SIMPLE_WIDGETS) result[id] = { ...wanted[id], x: now[id].x, y: now[id].y };
+  return result;
+}
+
+const NAMES: Record<SimpleWidget, TextKey> = {
+  system: 'system',
+  network: 'network',
+  disk: 'disk',
+  battery: 'battery',
+  music: 'music',
+};
 
 interface Props {
   engine: Engine;
@@ -13,7 +35,7 @@ interface Props {
 }
 
 export function Widgets({ engine, value, onChange, t }: Props) {
-  const { clock, system } = value;
+  const { clock } = value;
   const [moving, setMoving] = useState(false);
   const movingNow = useRef(false);
 
@@ -31,7 +53,7 @@ export function Widgets({ engine, value, onChange, t }: Props) {
     [engine],
   );
 
-  const setClock = (change: Partial<Config['clock']>) => onChange({ clock: { ...clock, ...change }, system });
+  const setClock = (change: Partial<Config['clock']>) => onChange({ ...value, clock: { ...clock, ...change } });
 
   return (
     <>
@@ -56,11 +78,14 @@ export function Widgets({ engine, value, onChange, t }: Props) {
           />
         </>
       )}
-      <Toggle
-        label={t('system')}
-        checked={system.enabled}
-        onChange={(enabled) => onChange({ clock, system: { ...system, enabled } })}
-      />
+      {SIMPLE_WIDGETS.map((id) => (
+        <Toggle
+          key={id}
+          label={t(NAMES[id])}
+          checked={value[id].enabled}
+          onChange={(enabled) => onChange({ ...value, [id]: { ...value[id], enabled } })}
+        />
+      ))}
       <p className="hint">{moving ? t('movingHint') : t('moveHint')}</p>
       <button type="button" onClick={() => move(!moving)}>
         {moving ? t('moveDone') : t('move')}

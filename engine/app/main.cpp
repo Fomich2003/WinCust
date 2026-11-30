@@ -28,6 +28,7 @@ constexpr UINT kMsgTray = WM_APP + 1;
 constexpr UINT kMsgRearm = WM_APP + 2;
 constexpr UINT kMsgConfig = WM_APP + 3;
 constexpr UINT kMsgEdit = WM_APP + 4;
+constexpr UINT kMsgMusic = WM_APP + 5;
 constexpr UINT_PTR kTickTimer = 1;
 constexpr UINT_PTR kWidgetTimer = 2;
 constexpr UINT kTrayId = 1;
@@ -136,16 +137,10 @@ void showMenu() {
 }
 
 // Called on the window thread when the user dropped a widget at a new place.
-void saveWidgetPlace(bool clock, int x, int y) {
+void saveWidgetPlace(WidgetId id, int x, int y) {
     std::lock_guard lock(g.mutex);
     Config config = g.service->config();
-    if (clock) {
-        config.clock.x = x;
-        config.clock.y = y;
-    } else {
-        config.system.x = x;
-        config.system.y = y;
-    }
+    config.move(id, x, y);
     g.service->setConfig(config);
 }
 
@@ -174,6 +169,9 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             return 0;
         case kMsgEdit:
             if (g.widgets) g.widgets->setEditing(wParam != 0);
+            return 0;
+        case kMsgMusic:
+            if (g.widgets) g.widgets->onMusic();
             return 0;
         case WM_DISPLAYCHANGE:
             if (g.widgets) g.widgets->onDisplayChange();
@@ -279,7 +277,7 @@ int runEngine(HINSTANCE instance, Options options) {
         return 1;
     }
     addTrayIcon();
-    g.widgets = std::make_unique<WidgetManager>(instance, g.window, kWidgetTimer, saveWidgetPlace);
+    g.widgets = std::make_unique<WidgetManager>(instance, g.window, kWidgetTimer, kMsgMusic, saveWidgetPlace);
     applyWidgets();
     WTSRegisterSessionNotification(g.window, NOTIFY_FOR_THIS_SESSION);
     const HPOWERNOTIFY power =

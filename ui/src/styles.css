@@ -89,7 +89,7 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .sample-widget { position: absolute; color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.65); }
 .sample-widget.clock { top: 8%; left: 0; right: 0; margin-top: 48px; text-align: center; }
 .sample-widget.clock b { display: block; font-weight: 300; line-height: 1.1; }
-.sample-widget.system { top: 72px; left: 24px; }
+.sample-widget.side { top: 72px; left: 24px; display: grid; gap: 12px; white-space: pre-line; }
 
 .looks { display: grid; gap: 12px; }
 .looks button { padding: 10px; text-align: left; }

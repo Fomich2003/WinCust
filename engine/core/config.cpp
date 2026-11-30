@@ -33,6 +33,18 @@ const json* child(const json& object, const char* key) {
 constexpr int kMinPos = -32768;
 constexpr int kMaxPos = 32767;
 
+void readPlace(const json& root, const char* key, WidgetPlace& out) {
+    const json* object = child(root, key);
+    if (!object) return;
+    readBool(*object, "enabled", out.enabled);
+    readInt(*object, "x", out.x, kMinPos, kMaxPos);
+    readInt(*object, "y", out.y, kMinPos, kMaxPos);
+}
+
+json placeJson(const WidgetPlace& place) {
+    return {{"enabled", place.enabled}, {"x", place.x}, {"y", place.y}};
+}
+
 }  // namespace
 
 Config Config::load(const std::filesystem::path& path) {
@@ -68,12 +80,51 @@ Config Config::fromJson(const json& root) {
         readBool(*clock, "showDate", c.clock.showDate);
         readBool(*clock, "showSeconds", c.clock.showSeconds);
     }
-    if (const json* system = child(root, "system")) {
-        readBool(*system, "enabled", c.system.enabled);
-        readInt(*system, "x", c.system.x, kMinPos, kMaxPos);
-        readInt(*system, "y", c.system.y, kMinPos, kMaxPos);
-    }
+    readPlace(root, "system", c.system);
+    readPlace(root, "network", c.network);
+    readPlace(root, "disk", c.disk);
+    readPlace(root, "battery", c.battery);
+    readPlace(root, "music", c.music);
     return c;
+}
+
+WidgetPlace Config::place(WidgetId id) const {
+    switch (id) {
+        case WidgetId::Clock:
+            return {clock.enabled, clock.x, clock.y};
+        case WidgetId::System:
+            return system;
+        case WidgetId::Network:
+            return network;
+        case WidgetId::Disk:
+            return disk;
+        case WidgetId::Battery:
+            return battery;
+        case WidgetId::Music:
+            return music;
+    }
+    return {};
+}
+
+void Config::move(WidgetId id, int x, int y) {
+    const auto set = [&](auto& widget) {
+        widget.x = x;
+        widget.y = y;
+    };
+    switch (id) {
+        case WidgetId::Clock:
+            return set(clock);
+        case WidgetId::System:
+            return set(system);
+        case WidgetId::Network:
+            return set(network);
+        case WidgetId::Disk:
+            return set(disk);
+        case WidgetId::Battery:
+            return set(battery);
+        case WidgetId::Music:
+            return set(music);
+    }
 }
 
 json Config::toJson() const {
@@ -87,7 +138,11 @@ json Config::toJson() const {
           {"size", clock.size},
           {"showDate", clock.showDate},
           {"showSeconds", clock.showSeconds}}},
-        {"system", {{"enabled", system.enabled}, {"x", system.x}, {"y", system.y}}},
+        {"system", placeJson(system)},
+        {"network", placeJson(network)},
+        {"disk", placeJson(disk)},
+        {"battery", placeJson(battery)},
+        {"music", placeJson(music)},
     };
 }
 

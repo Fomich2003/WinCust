@@ -19,6 +19,10 @@ export function createDemoEngine(): Engine {
     wizardDone: false,
     clock: { enabled: false, x: 100, y: 100, size: 60, showDate: true, showSeconds: false },
     system: { enabled: false, x: 100, y: 260 },
+    network: { enabled: false, x: 100, y: 340 },
+    disk: { enabled: false, x: 100, y: 420 },
+    battery: { enabled: false, x: 100, y: 500 },
+    music: { enabled: false, x: 100, y: 560 },
   };
   const rollBack = () => {
     if (before) Object.assign(values, before);

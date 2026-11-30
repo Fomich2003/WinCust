@@ -76,6 +76,12 @@ TEST_CASE("the system widget wakes up every two seconds, the earlier one wins") 
     CHECK(nextDelayMs({true, true, true, false}, at(10, 100)) == 900u);
 }
 
+TEST_CASE("slow widgets wake up once a minute and never delay faster ones") {
+    CHECK(nextDelayMs({false, false, false, false, true}, at(10, 0)) == 60000u);
+    CHECK(nextDelayMs({false, false, true, false, true}, at(10, 0)) == 2000u);
+    CHECK(nextDelayMs({true, false, false, false, true}, at(50, 0)) == 10000u);
+}
+
 TEST_CASE("while paused there is only a slow check") {
     CHECK(nextDelayMs({true, true, true, true}, at(10, 0)) == 5000u);
 }

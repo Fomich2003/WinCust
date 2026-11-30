@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import { App } from './App';
 import type { Config, Engine, Reply } from './engine';
+import { OTHER_WIDGETS } from './testing';
 
 afterEach(cleanup);
 
@@ -13,6 +14,7 @@ function setup() {
     wizardDone: true,
     clock: { enabled: false, x: 10, y: 20, size: 60, showDate: true, showSeconds: false },
     system: { enabled: false, x: 30, y: 40 },
+    ...OTHER_WIDGETS,
   };
   const engine: Engine = {
     async send(cmd, payload = {}): Promise<Reply> {
@@ -74,6 +76,23 @@ test('Apply is off again after the widgets are saved', async () => {
   await user.click(apply);
   await waitFor(() => expect(apply.disabled).toBe(true));
   expect(s.current().system.enabled).toBe(true);
+});
+
+test('every widget has its switch, its preview and is saved on Apply', async () => {
+  const s = setup();
+  const user = await open(s.engine);
+  const names = { network: 'Network speed', disk: 'Disk space', battery: 'Battery', music: 'Music' } as const;
+  for (const [id, name] of Object.entries(names)) {
+    await user.click(screen.getByRole('checkbox', { name }));
+    expect(screen.getByTestId(`preview-${id}`)).toBeTruthy();
+  }
+  expect(s.count('setConfig')).toBe(0);
+  await user.click(screen.getByRole('button', { name: 'Apply to Windows' }));
+  await waitFor(() => expect(s.current().music.enabled).toBe(true));
+  expect(s.current().network).toEqual({ ...OTHER_WIDGETS.network, enabled: true });
+  expect(s.current().disk.enabled).toBe(true);
+  expect(s.current().battery.enabled).toBe(true);
+  expect(s.current().system.enabled).toBe(false);
 });
 
 test('moving widgets is switched on and off, and off when the tab is left', async () => {

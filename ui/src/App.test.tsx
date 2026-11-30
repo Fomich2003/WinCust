@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import { App } from './App';
 import type { Engine, Reply } from './engine';
+import { OTHER_WIDGETS } from './testing';
 
 afterEach(cleanup);
 
@@ -39,6 +40,7 @@ class FakeEngine implements Engine {
             wizardDone: this.wizardDone,
             clock: { enabled: false, x: 0, y: 0, size: 60, showDate: true, showSeconds: false },
             system: { enabled: false, x: 0, y: 0 },
+            ...OTHER_WIDGETS,
           },
         };
       case 'apply':

@@ -21,8 +21,9 @@ bool shouldPause(const ActivityState& state);
 struct WidgetPlan {
     bool clock = false;
     bool clockSeconds = false;
-    bool system = false;
+    bool fast = false;  // every 2 s
     bool paused = false;
+    bool slow = false;  // once a minute
 };
 // Milliseconds until something has to be drawn; nullopt when no timer is needed at all.
 std::optional<uint32_t> nextDelayMs(const WidgetPlan& plan, const SYSTEMTIME& now);

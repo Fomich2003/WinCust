@@ -302,8 +302,30 @@ TEST_CASE("config round trip") {
     c.wizardDone = true;
     c.clock = {true, -1500, 40, 84, false, true};
     c.system = {true, 12, 700};
+    c.network = {true, 1, 2};
+    c.disk = {true, 3, 4};
+    c.battery = {true, 5, 6};
+    c.music = {true, 7, 8};
     REQUIRE(c.save(env.dir / "config.json"));
     CHECK(Config::load(env.dir / "config.json") == c);
+}
+
+TEST_CASE("every widget can be placed and moved on its own") {
+    Config c;
+    int n = 0;
+    for (const WidgetId id : {WidgetId::Clock, WidgetId::System, WidgetId::Network, WidgetId::Disk, WidgetId::Battery,
+                              WidgetId::Music}) {
+        CHECK_FALSE(c.place(id).enabled);
+        c.move(id, 10 + n, 20 + n);
+        ++n;
+    }
+    CHECK(n == static_cast<int>(kWidgetCount));
+    CHECK(c.clock.x == 10);
+    CHECK(c.system.x == 11);
+    CHECK(c.network.x == 12);
+    CHECK(c.disk.x == 13);
+    CHECK(c.battery.x == 14);
+    CHECK(c.music.y == 25);
 }
 
 TEST_CASE("a corrupt config gives defaults and is kept as .bad") {

@@ -45,11 +45,21 @@ export interface Advice {
   source: string;
 }
 
+export interface WidgetPlace {
+  enabled: boolean;
+  x: number;
+  y: number;
+}
+
 export interface Config {
   language: '' | 'uk' | 'en';
   wizardDone: boolean;
   clock: { enabled: boolean; x: number; y: number; size: number; showDate: boolean; showSeconds: boolean };
-  system: { enabled: boolean; x: number; y: number };
+  system: WidgetPlace;
+  network: WidgetPlace;
+  disk: WidgetPlace;
+  battery: WidgetPlace;
+  music: WidgetPlace;
 }
 
 export type Reply = { ok: boolean; error?: string } & Record<string, unknown>;

@@ -171,7 +171,7 @@ BOOL CALLBACK collectWidget(HWND window, LPARAM out) {
 
 TEST_CASE("enabled widgets get windows that let clicks through and never take focus") {
     TestEnv env;
-    REQUIRE(writeFileAtomic(env.dir / "config.json", R"({"clock":{"enabled":true},"system":{"enabled":true}})"));
+    REQUIRE(writeFileAtomic(env.dir / "config.json", R"({"clock":{"enabled":true},"system":{"enabled":true},"network":{"enabled":true},"disk":{"enabled":true},"battery":{"enabled":true},"music":{"enabled":true}})"));
     const auto name = testPipeName();
     std::wstring cmd = L"\"" + std::wstring(ENGINE_TEST_HOST_PATH) + L"\" \"" + env.prefix + L"\\\" \"" +
                        env.dir.wstring() + L"\" " + name + L" 1500";
@@ -182,12 +182,12 @@ TEST_CASE("enabled widgets get windows that let clicks through and never take fo
     CHECK(client.connected());
 
     Found found{pi.dwProcessId, {}};
-    for (int i = 0; i < 100 && found.windows.size() < 2; ++i) {
+    for (int i = 0; i < 100 && found.windows.size() < 6; ++i) {
         Sleep(50);
         found.windows.clear();
         EnumWindows(collectWidget, reinterpret_cast<LPARAM>(&found));
     }
-    CHECK(found.windows.size() == 2);
+    CHECK(found.windows.size() == 6);
     for (const HWND window : found.windows) {
         const LONG_PTR style = GetWindowLongPtrW(window, GWL_EXSTYLE);
         CHECK((style & WS_EX_TRANSPARENT) != 0);

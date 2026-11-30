@@ -54,6 +54,28 @@ function Send-Command($pipe, [string]$cmd, [hashtable]$payload = @{}) {
     return [Text.Encoding]::UTF8.GetString($line.ToArray()) | ConvertFrom-Json
 }
 
+# Widgets become visible only after they were drawn once.
+Add-Type @'
+using System; using System.Text; using System.Runtime.InteropServices;
+public static class WidgetWindows {
+    delegate bool Each(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr data);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int max);
+    public static int Visible(int pid) {
+        int count = 0;
+        EnumWindows((window, data) => {
+            uint owner; GetWindowThreadProcessId(window, out owner);
+            var name = new StringBuilder(64); GetClassName(window, name, 64);
+            if (owner == pid && name.ToString() == "WinCustWidget" && IsWindowVisible(window)) count++;
+            return true;
+        }, IntPtr.Zero);
+        return count;
+    }
+}
+'@
+
 $all = @{
     'theme.apps' = 0; 'theme.system' = 0; 'theme.transparency' = 0; 'theme.accentOnTaskbar' = 1
     'taskbar.alignment' = 0; 'taskbar.seconds' = 1; 'taskbar.taskView' = 0; 'taskbar.search' = 1
@@ -99,16 +121,22 @@ try {
     Assert-That ($restore.ExitCode -eq 0) '--restore succeeds'
     Assert-That ((Get-Values) -eq $before) '--restore returns everything'
 
-    $config = @{ clock = @{ enabled = $true; x = 200; y = 120 }; system = @{ enabled = $true; x = 200; y = 320 } }
+    $config = @{
+        clock = @{ enabled = $true; x = 600; y = 60 }; system = @{ enabled = $true; x = 600; y = 220 }
+        network = @{ enabled = $true; x = 600; y = 300 }; disk = @{ enabled = $true; x = 600; y = 380 }
+        battery = @{ enabled = $true; x = 600; y = 440 }; music = @{ enabled = $true; x = 600; y = 500 }
+    }
     Assert-That (Send-Command $pipe 'setConfig' @{ config = $config }).ok 'widgets on'
     Start-Sleep -Seconds 10
+    $visible = [WidgetWindows]::Visible($engine.Id)
+    Assert-That ($visible -eq 6) "all 6 widgets are drawn on the desktop ($visible)"
     $engine.Refresh()
     $cpuStart = $engine.TotalProcessorTime.TotalSeconds
     Start-Sleep -Seconds 60
     $engine.Refresh()
     $cpu = ($engine.TotalProcessorTime.TotalSeconds - $cpuStart) / 60 / [Environment]::ProcessorCount * 100
     $mb = $engine.PrivateMemorySize64 / 1MB
-    Write-Log ('engine with both widgets: {0:N1} MB private, {1:N3}% CPU over 60 s' -f $mb, $cpu)
+    Write-Log ('engine with all widgets: {0:N1} MB private, {1:N3}% CPU over 60 s' -f $mb, $cpu)
     Assert-That ($mb -le 20) 'memory within 20 MB'
     Assert-That ($cpu -le 0.2) 'CPU within 0.2%'
     $pipe.Dispose()

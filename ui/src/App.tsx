@@ -6,7 +6,7 @@ import { LOOKS, type Look } from './looks';
 import { Pc } from './pages/Pc';
 import { Preferences } from './pages/Preferences';
 import { Safety } from './pages/Safety';
-import { type WidgetSettings, Widgets } from './pages/Widgets';
+import { atPlacesOf, type WidgetSettings, Widgets, widgetsOf } from './pages/Widgets';
 import { Wizard } from './pages/Wizard';
 import { Preview } from './Preview';
 
@@ -101,11 +101,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
         const latest = await engine.send('getConfig');
         if (!latest.ok) throw new Error(latest.error);
         const base = latest.config as Config;
-        const next: Config = {
-          ...base,
-          clock: { ...wanted.clock, x: base.clock.x, y: base.clock.y },
-          system: { ...wanted.system, x: base.system.x, y: base.system.y },
-        };
+        const next: Config = { ...base, ...atPlacesOf(wanted, base) };
         const saved = await engine.send('setConfig', { config: next });
         if (saved.ok) setConfig(next);
         return saved.ok;
@@ -149,6 +145,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const chooseLook = (look: Look, current: WidgetSettings) => {
     setDraft(look.settings);
     setWidgetDraft({
+      ...current,
       clock: { ...current.clock, ...look.clock },
       system: { ...current.system, ...look.system },
     });
@@ -176,10 +173,10 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     { value: 0, label: t('dark') },
   ];
   const changes = changedValues(state, draft);
-  const widgets: WidgetSettings = widgetDraft ?? { clock: config.clock, system: config.system };
+  const widgets: WidgetSettings = widgetDraft ?? widgetsOf(config);
   const widgetsChanged =
     widgetDraft !== null &&
-    JSON.stringify(widgetDraft) !== JSON.stringify({ clock: config.clock, system: config.system });
+    JSON.stringify(atPlacesOf(widgetDraft, config)) !== JSON.stringify(atPlacesOf(widgetsOf(config), config));
   const count = Object.keys(changes).length + (widgetsChanged ? 1 : 0);
 
   return (
@@ -265,7 +262,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
               type="button"
               className="primary"
               disabled={busy || count === 0}
-              onClick={() => void applyAll(changes, { clock: config.clock, system: config.system })}
+              onClick={() => void applyAll(changes, widgetsOf(config))}
             >
               {t('apply')}
             </button>

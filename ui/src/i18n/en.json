@@ -101,5 +101,9 @@
   "tabPreferences": "Preferences",
   "autostart": "Start with Windows",
   "autostartHint": "Needed only for widgets: the small engine starts when you sign in, the window does not.",
-  "saveFailed": "This could not be saved."
+  "saveFailed": "This could not be saved.",
+  "network": "Network speed",
+  "disk": "Disk space",
+  "battery": "Battery",
+  "music": "Music"
 }

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import { App } from './App';
 import type { Config, Engine, Reply } from './engine';
+import { OTHER_WIDGETS } from './testing';
 
 afterEach(cleanup);
 
@@ -14,6 +15,7 @@ function setup(autostartWorks = true) {
     wizardDone: true,
     clock: { enabled: true, x: 5, y: 6, size: 60, showDate: true, showSeconds: false },
     system: { enabled: false, x: 7, y: 8 },
+    ...OTHER_WIDGETS,
   };
   const engine: Engine = {
     async send(cmd, payload = {}): Promise<Reply> {
