@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <nlohmann/json.hpp>
 #include <string>
 
 namespace wincust {
@@ -28,6 +29,10 @@ struct Config {
     System system;
 
     bool operator==(const Config&) const = default;
+
+    // Unknown keys are ignored, wrong types keep the default, numbers are clamped.
+    static Config fromJson(const nlohmann::json& root);
+    nlohmann::json toJson() const;
 
     // A missing file gives defaults. A broken file is kept as "<name>.bad" and gives defaults.
     static Config load(const std::filesystem::path& path);

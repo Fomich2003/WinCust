@@ -1,0 +1,176 @@
+#include "engine_service.h"
+
+#include <utility>
+
+namespace wincust {
+
+namespace {
+
+using nlohmann::json;
+
+constexpr uint64_t kRetryMs = 5000;
+
+json fail(const char* error) {
+    return {{"ok", false}, {"error", error}};
+}
+
+json toReply(const ApplyService::RestoreReport& report) {
+    json reply = {{"ok", report.done}, {"changedOutside", report.changedOutside}, {"failed", report.failed}};
+    if (!report.done) reply["error"] = report.changedOutside.empty() ? "restoreFailed" : "changedOutside";
+    return reply;
+}
+
+}  // namespace
+
+EngineService::EngineService(RegistryRoot root, std::filesystem::path dir, Hooks hooks)
+    : root_(root),
+      hooks_(std::move(hooks)),
+      configPath_(dir / L"config.json"),
+      apply_(std::move(root), std::move(dir), [this] { hooks_.settingsChanged(); }) {}
+
+void EngineService::start() {
+    rollbackProblem_ = !apply_.recover();
+    if (rollbackProblem_ && apply_.hasPending()) deadline_ = hooks_.nowMs() + kRetryMs;
+    config_ = Config::load(configPath_);
+}
+
+void EngineService::tick() {
+    if (deadline_ == 0 || hooks_.nowMs() < deadline_) return;
+    if (apply_.recover()) {
+        rollbackProblem_ = false;
+        deadline_ = 0;
+        return;
+    }
+    rollbackProblem_ = true;
+    deadline_ = apply_.hasPending() ? hooks_.nowMs() + kRetryMs : 0;  // try again soon, e.g. the file was locked
+}
+
+void EngineService::shutdown() {
+    if (apply_.hasPending()) apply_.recover();
+    deadline_ = 0;
+}
+
+ApplyService::RestoreReport EngineService::restoreAll(bool overwriteOutside) {
+    auto report = apply_.restoreOriginal(overwriteOutside);
+    if (!apply_.hasPending()) deadline_ = 0;
+    return report;
+}
+
+bool EngineService::setConfig(const Config& config) {
+    if (!config.save(configPath_)) return false;
+    config_ = config;
+    hooks_.configChanged(config_);
+    return true;
+}
+
+std::string EngineService::handleMessage(std::string_view line) {
+    tick();  // a message arriving after the time is up must not win over the rollback
+
+    const auto finish = [](json reply) { return reply.dump(-1, ' ', false, json::error_handler_t::replace); };
+    if (line.size() > kMaxMessageBytes) return finish(fail("tooLong"));
+
+    const json message = json::parse(line, nullptr, false);
+    if (message.is_discarded() || !message.is_object()) return finish(fail("badMessage"));
+    const auto id = message.find("id");
+    const auto cmd = message.find("cmd");
+    if (id == message.end() || !id->is_number_integer()) return finish(fail("badMessage"));
+
+    json reply;
+    if (cmd == message.end() || !cmd->is_string()) {
+        reply = fail("badMessage");
+    } else {
+        const auto& name = cmd->get_ref<const std::string&>();
+        if (name == "getState") {
+            reply = getState();
+        } else if (name == "apply") {
+            reply = apply(message);
+        } else if (name == "keep") {
+            reply = apply_.keep() ? json{{"ok", true}} : fail("nothingPending");
+            if (reply.at("ok") == true) deadline_ = 0;
+        } else if (name == "undo") {
+            if (!apply_.hasPending()) {
+                reply = fail("nothingPending");
+            } else if (apply_.recover()) {
+                deadline_ = 0;
+                reply = {{"ok", true}};
+            } else {
+                rollbackProblem_ = true;
+                reply = fail("rollbackFailed");
+            }
+        } else if (name == "restoreAll") {
+            const auto overwrite = message.find("overwriteOutside");
+            if (overwrite != message.end() && !overwrite->is_boolean()) {
+                reply = fail("badMessage");
+            } else {
+                reply = toReply(restoreAll(overwrite != message.end() && overwrite->get<bool>()));
+            }
+        } else if (name == "getConfig") {
+            reply = {{"ok", true}, {"config", config_.toJson()}, {"autostart", hooks_.autostartGet()}};
+        } else if (name == "setConfig") {
+            reply = changeConfig(message);
+        } else {
+            reply = fail("unknownCommand");
+        }
+    }
+    reply["id"] = *id;
+    return finish(std::move(reply));
+}
+
+EngineService::Reply EngineService::getState() const {
+    json settings = json::object();
+    for (const SettingDef& def : settingDefs()) {
+        json entry = {{"min", def.min}, {"max", def.max}, {"value", nullptr}};
+        const auto value = root_.read(def);
+        if (value && value->present && value->type == REG_DWORD && value->data.size() == sizeof(DWORD)) {
+            entry["value"] = *reinterpret_cast<const DWORD*>(value->data.data());
+        }
+        settings[def.id] = std::move(entry);
+    }
+    return {{"ok", true},
+            {"settings", std::move(settings)},
+            {"pending", apply_.hasPending()},
+            {"secondsLeft", secondsLeft()},
+            {"rollbackProblem", rollbackProblem_}};
+}
+
+EngineService::Reply EngineService::apply(const json& message) {
+    const auto values = message.find("values");
+    if (values == message.end() || !values->is_object() || values->empty()) return fail("badMessage");
+
+    std::map<std::string, DWORD> wanted;
+    for (const auto& [id, value] : values->items()) {
+        if (!value.is_number_integer()) return fail("badValue");
+        const bool negative = !value.is_number_unsigned() && value.get<int64_t>() < 0;
+        if (negative || value.get<uint64_t>() > MAXDWORD) return fail("badValue");
+        wanted[id] = static_cast<DWORD>(value.get<uint64_t>());
+    }
+
+    const auto result = apply_.apply(wanted);
+    if (!result.ok) {
+        json reply = fail(result.error.c_str());
+        reply["failedId"] = result.failedId;
+        if (apply_.hasPending() && deadline_ == 0) deadline_ = hooks_.nowMs() + kRetryMs;
+        return reply;
+    }
+    deadline_ = hooks_.nowMs() + hooks_.countdownMs;
+    return {{"ok", true}, {"secondsLeft", secondsLeft()}};
+}
+
+EngineService::Reply EngineService::changeConfig(const json& message) {
+    const auto config = message.find("config");
+    const auto autostart = message.find("autostart");
+    if (config == message.end() || !config->is_object()) return fail("badMessage");
+    if (autostart != message.end() && !autostart->is_boolean()) return fail("badMessage");
+
+    if (!setConfig(Config::fromJson(*config))) return fail("storage");
+    if (autostart != message.end() && !hooks_.autostartSet(autostart->get<bool>())) return fail("autostartFailed");
+    return {{"ok", true}};
+}
+
+int EngineService::secondsLeft() const {
+    if (deadline_ == 0) return 0;
+    const uint64_t now = hooks_.nowMs();
+    return now >= deadline_ ? 0 : static_cast<int>((deadline_ - now + 999) / 1000);
+}
+
+}  // namespace wincust

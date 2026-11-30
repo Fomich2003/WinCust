@@ -15,6 +15,7 @@ add_library(wincust_core STATIC
   engine/core/apply.cpp
   engine/core/atomic_file.cpp
   engine/core/config.cpp
+  engine/core/engine_service.cpp
   engine/core/registry.cpp
   engine/core/settings.cpp
   engine/core/snapshot.cpp)
@@ -30,6 +31,7 @@ target_link_libraries(crash_child PRIVATE wincust_core)
 add_executable(wincust_tests
   engine/tests/main.cpp
   engine/tests/apply_test.cpp
+  engine/tests/protocol_test.cpp
   engine/tests/settings_test.cpp
   engine/tests/snapshot_test.cpp)
 target_link_libraries(wincust_tests PRIVATE wincust_core)

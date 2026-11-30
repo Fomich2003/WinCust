@@ -47,6 +47,12 @@ Config Config::load(const std::filesystem::path& path) {
         MoveFileExW(path.c_str(), bad.c_str(), MOVEFILE_REPLACE_EXISTING);
         return c;
     }
+    return fromJson(root);
+}
+
+Config Config::fromJson(const json& root) {
+    Config c;
+    if (!root.is_object()) return c;
 
     const auto language = root.find("language");
     if (language != root.end() && language->is_string()) {
@@ -70,8 +76,8 @@ Config Config::load(const std::filesystem::path& path) {
     return c;
 }
 
-bool Config::save(const std::filesystem::path& path) const {
-    const json root = {
+json Config::toJson() const {
+    return {
         {"language", language},
         {"wizardDone", wizardDone},
         {"clock",
@@ -83,9 +89,12 @@ bool Config::save(const std::filesystem::path& path) const {
           {"showSeconds", clock.showSeconds}}},
         {"system", {{"enabled", system.enabled}, {"x", system.x}, {"y", system.y}}},
     };
+}
+
+bool Config::save(const std::filesystem::path& path) const {
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
-    return writeFileAtomic(path, root.dump(2));
+    return writeFileAtomic(path, toJson().dump(2));
 }
 
 }  // namespace wincust
