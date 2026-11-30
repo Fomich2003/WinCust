@@ -24,13 +24,20 @@ private:
 
 }  // namespace
 
-RegistryRoot::RegistryRoot(std::wstring prefix) : prefix_(std::move(prefix)) {}
+RegistryRoot::RegistryRoot(std::wstring prefix, std::shared_ptr<SystemSettings> system)
+    : prefix_(std::move(prefix)), system_(std::move(system)) {}
 
 std::wstring RegistryRoot::path(const SettingDef& def) const {
     return prefix_ + def.subkey;
 }
 
 std::optional<RegValue> RegistryRoot::read(const SettingDef& def) const {
+    if (def.kind != SettingKind::Registry) {
+        const auto current = system_ ? system_->read(def.kind) : std::nullopt;
+        if (!current) return std::nullopt;
+        const BYTE* bytes = reinterpret_cast<const BYTE*>(&*current);
+        return RegValue{true, REG_DWORD, std::vector<BYTE>(bytes, bytes + sizeof(DWORD))};
+    }
     Key key;
     LSTATUS status = RegOpenKeyExW(HKEY_CURRENT_USER, path(def).c_str(), 0, KEY_QUERY_VALUE, key.out());
     if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) return RegValue{};
@@ -57,11 +64,16 @@ std::optional<RegValue> RegistryRoot::read(const SettingDef& def) const {
 }
 
 bool RegistryRoot::writeDword(const SettingDef& def, DWORD value) const {
+    if (def.kind != SettingKind::Registry) return system_ && system_->write(def.kind, value);
     return RegSetKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str(), REG_DWORD, &value,
                            sizeof(value)) == ERROR_SUCCESS;
 }
 
 bool RegistryRoot::restore(const SettingDef& def, const RegValue& value) const {
+    if (def.kind != SettingKind::Registry) {
+        if (!value.present || value.type != REG_DWORD || value.data.size() != sizeof(DWORD)) return false;
+        return writeDword(def, *reinterpret_cast<const DWORD*>(value.data.data()));
+    }
     if (!value.present) {
         const LSTATUS status = RegDeleteKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str());
         return status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND;

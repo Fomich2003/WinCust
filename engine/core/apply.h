@@ -34,6 +34,8 @@ public:
     virtual ~ApplyService() = default;
 
     Result apply(const std::map<std::string, DWORD>& values);
+    // The same for exact values, which may also be "absent". Ids must be allowlisted.
+    Result applyExact(const Snapshot& targets);
     bool hasPending() const;
     bool keep();
     bool undo();     // false when nothing is pending or a value could not be restored

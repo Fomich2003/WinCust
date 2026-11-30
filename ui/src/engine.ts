@@ -4,6 +4,7 @@ export interface SettingState {
   value: number | null; // null: not set in the registry, Windows uses its default
   min: number;
   max: number;
+  available?: boolean; // false: this PC does not offer it
 }
 
 export interface EngineState {

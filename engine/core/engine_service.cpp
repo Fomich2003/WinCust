@@ -26,33 +26,50 @@ EngineService::EngineService(RegistryRoot root, std::filesystem::path dir, Hooks
     : root_(root),
       hooks_(std::move(hooks)),
       configPath_(dir / L"config.json"),
-      apply_(std::move(root), std::move(dir), [this] { hooks_.settingsChanged(); }) {}
+      apply_(std::move(root), dir, [this] { hooks_.settingsChanged(); }),
+      profilePath_(dir / L"profile.json") {}
 
 void EngineService::start() {
     rollbackProblem_ = !apply_.recover();
     if (rollbackProblem_ && apply_.hasPending()) deadline_ = hooks_.nowMs() + kRetryMs;
     config_ = Config::load(configPath_);
+    profile_ = ProfileState::load(profilePath_);
 }
 
 void EngineService::tick() {
     if (deadline_ == 0 || hooks_.nowMs() < deadline_) return;
-    if (apply_.recover()) {
-        rollbackProblem_ = false;
-        deadline_ = 0;
-        return;
-    }
-    rollbackProblem_ = true;
+    if (rollBack()) return;
     deadline_ = apply_.hasPending() ? hooks_.nowMs() + kRetryMs : 0;  // try again soon, e.g. the file was locked
 }
 
+bool EngineService::rollBack() {
+    nextProfile_.reset();
+    rollbackProblem_ = !apply_.recover();
+    if (rollbackProblem_) return false;
+    deadline_ = 0;
+    return true;
+}
+
+bool EngineService::setProfile(ProfileState state) {
+    if (!state.save(profilePath_)) return false;
+    profile_ = std::move(state);
+    hooks_.profileChanged(profile_.active);
+    return true;
+}
+
 void EngineService::shutdown() {
-    if (apply_.hasPending()) apply_.recover();
+    if (apply_.hasPending()) rollBack();
+    nextProfile_.reset();
     deadline_ = 0;
 }
 
 ApplyService::RestoreReport EngineService::restoreAll(bool overwriteOutside) {
     auto report = apply_.restoreOriginal(overwriteOutside);
-    if (!apply_.hasPending()) deadline_ = 0;
+    if (!apply_.hasPending()) {
+        deadline_ = 0;
+        nextProfile_.reset();
+    }
+    if (report.done && profile_.active != kStandardProfile) setProfile({});
     return report;
 }
 
@@ -85,17 +102,12 @@ std::string EngineService::handleMessage(std::string_view line) {
         } else if (name == "apply") {
             reply = apply(message);
         } else if (name == "keep") {
-            reply = apply_.keep() ? json{{"ok", true}} : fail("nothingPending");
-            if (reply.at("ok") == true) deadline_ = 0;
+            reply = keep();
         } else if (name == "undo") {
             if (!apply_.hasPending()) {
                 reply = fail("nothingPending");
-            } else if (apply_.recover()) {
-                deadline_ = 0;
-                reply = {{"ok", true}};
             } else {
-                rollbackProblem_ = true;
-                reply = fail("rollbackFailed");
+                reply = rollBack() ? json{{"ok", true}} : fail("rollbackFailed");
             }
         } else if (name == "restoreAll") {
             const auto overwrite = message.find("overwriteOutside");
@@ -104,6 +116,10 @@ std::string EngineService::handleMessage(std::string_view line) {
             } else {
                 reply = toReply(restoreAll(overwrite != message.end() && overwrite->get<bool>()));
             }
+        } else if (name == "profiles") {
+            reply = listProfiles();
+        } else if (name == "applyProfile") {
+            reply = applyProfile(message);
         } else if (name == "getConfig") {
             reply = {{"ok", true}, {"config", config_.toJson()}, {"autostart", hooks_.autostartGet()}};
         } else if (name == "setConfig") {
@@ -137,8 +153,8 @@ std::string EngineService::handleMessage(std::string_view line) {
 EngineService::Reply EngineService::getState() const {
     json settings = json::object();
     for (const SettingDef& def : settingDefs()) {
-        json entry = {{"min", def.min}, {"max", def.max}, {"value", nullptr}};
         const auto value = root_.read(def);
+        json entry = {{"min", def.min}, {"max", def.max}, {"value", nullptr}, {"available", value.has_value()}};
         if (value && value->present && value->type == REG_DWORD && value->data.size() == sizeof(DWORD)) {
             entry["value"] = *reinterpret_cast<const DWORD*>(value->data.data());
         }
@@ -163,6 +179,7 @@ EngineService::Reply EngineService::apply(const json& message) {
         wanted[id] = static_cast<DWORD>(value.get<uint64_t>());
     }
 
+    nextProfile_.reset();
     const auto result = apply_.apply(wanted);
     if (!result.ok) {
         json reply = fail(result.error.c_str());
@@ -170,6 +187,64 @@ EngineService::Reply EngineService::apply(const json& message) {
         if (apply_.hasPending() && deadline_ == 0) deadline_ = hooks_.nowMs() + kRetryMs;
         return reply;
     }
+    deadline_ = hooks_.nowMs() + hooks_.countdownMs;
+    return {{"ok", true}, {"secondsLeft", secondsLeft()}};
+}
+
+EngineService::Reply EngineService::keep() {
+    if (!apply_.hasPending()) return fail("nothingPending");
+    // The profile is written first: if we stop in between, the settings roll back and choosing
+    // standard then has nothing left to do, which is harmless.
+    const auto next = std::exchange(nextProfile_, std::nullopt);
+    if (next && !setProfile(*next)) return fail("storage");
+    if (!apply_.keep()) return fail("storage");
+    deadline_ = 0;
+    return {{"ok", true}};
+}
+
+EngineService::Reply EngineService::listProfiles() const {
+    const auto number = [](const std::optional<RegValue>& value) -> json {
+        if (!value || !value->present || value->type != REG_DWORD || value->data.size() != sizeof(DWORD)) return nullptr;
+        return *reinterpret_cast<const DWORD*>(value->data.data());
+    };
+    json list = json::array();
+    std::vector<std::string> ids = {kStandardProfile};
+    for (const Profile& profile : profileDefs()) ids.push_back(profile.id);
+    for (const std::string& id : ids) {
+        json changes = json::object();
+        const auto plan = planProfile(id, profile_, root_);
+        if (plan) {
+            for (const auto& [setting, target] : plan->targets) {
+                changes[setting] = {{"from", number(root_.read(*findSetting(setting)))}, {"to", number(target)}};
+            }
+        }
+        list.push_back({{"id", id}, {"changes", std::move(changes)}});
+    }
+    return {{"ok", true}, {"active", profile_.active}, {"profiles", std::move(list)}};
+}
+
+EngineService::Reply EngineService::applyProfile(const json& message) {
+    const auto id = message.find("profile");
+    if (id == message.end() || !id->is_string()) return fail("badMessage");
+    const auto wanted = id->get<std::string>();
+    if (apply_.hasPending()) return fail("pending");
+    if (wanted == kStandardProfile && profile_.active == kStandardProfile) return fail("nothingToDo");
+
+    auto plan = planProfile(wanted, profile_, root_);
+    if (!plan) return fail("unknownProfile");
+    if (plan->targets.empty()) {
+        // Nothing in Windows has to change, so there is nothing to confirm.
+        if (!setProfile(std::move(plan->next))) return fail("storage");
+        return {{"ok", true}, {"secondsLeft", 0}};
+    }
+    const auto result = apply_.applyExact(plan->targets);
+    if (!result.ok) {
+        json reply = fail(result.error.c_str());
+        reply["failedId"] = result.failedId;
+        if (apply_.hasPending() && deadline_ == 0) deadline_ = hooks_.nowMs() + kRetryMs;
+        return reply;
+    }
+    nextProfile_ = std::move(plan->next);
     deadline_ = hooks_.nowMs() + hooks_.countdownMs;
     return {{"ok", true}, {"secondsLeft", secondsLeft()}};
 }

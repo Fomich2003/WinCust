@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "atomic_file.h"
+#include "profiles.h"
 
 namespace wincust {
 
@@ -37,11 +38,6 @@ bool saveSnapshot(const std::filesystem::path& path, const Snapshot& snapshot) {
     return writeFileAtomic(path, toJson(snapshot).dump(2));
 }
 
-RegValue dwordValue(DWORD value) {
-    const BYTE* bytes = reinterpret_cast<const BYTE*>(&value);
-    return RegValue{true, REG_DWORD, std::vector<BYTE>(bytes, bytes + sizeof(value))};
-}
-
 bool removeFile(const std::filesystem::path& path) {
     return DeleteFileW(path.c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
 }
@@ -70,12 +66,22 @@ ApplyService::Result ApplyService::apply(const std::map<std::string, DWORD>& val
         if (!isValid(*def, value)) return {false, id, "badValue"};
     }
 
+    Snapshot targets;
+    for (const auto& [id, value] : values) targets[id] = dwordValue(value);
+    return applyExact(targets);
+}
+
+ApplyService::Result ApplyService::applyExact(const Snapshot& targets) {
+    if (hasPending()) return {false, "", "pending"};
+
     Journal journal;
-    for (const auto& [id, value] : values) {
-        const auto current = root_.read(*findSetting(id));
+    for (const auto& [id, value] : targets) {
+        const SettingDef* def = findSetting(id);
+        if (!def) return {false, id, "unknownSetting"};
+        const auto current = root_.read(*def);
         if (!current) return {false, id, "readFailed"};
         journal.oldValues[id] = *current;
-        journal.newValues[id] = dwordValue(value);
+        journal.newValues[id] = value;
     }
 
     Snapshot original;
@@ -91,9 +97,9 @@ ApplyService::Result ApplyService::apply(const std::map<std::string, DWORD>& val
     checkpoint("afterJournal");
 
     bool first = true;
-    for (const auto& [id, value] : values) {
+    for (const auto& [id, value] : targets) {
         const SettingDef& def = *findSetting(id);
-        const bool written = root_.writeDword(def, value) && root_.read(def) == journal.newValues[id];
+        const bool written = root_.restore(def, value) && root_.read(def) == value;
         if (!written) {
             if (rollBack(journal)) removeJournal();
             return {false, id, "writeFailed"};

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Choice, Toggle } from './controls';
 import type { Config, Engine, EngineState } from './engine';
-import { changedValues, currentValue, type Draft, type Language, pickLanguage, translator } from './model';
+import { changedValues, currentValue, type Draft, type Language, pickLanguage, type TextKey, translator } from './model';
 import { LOOKS, type Look } from './looks';
 import { Pc } from './pages/Pc';
 import { Preferences } from './pages/Preferences';
+import { Profiles } from './pages/Profiles';
 import { Safety } from './pages/Safety';
+import { Section } from './pages/Section';
 import { atPlacesOf, type WidgetSettings, Widgets, widgetsOf } from './pages/Widgets';
 import { Wizard } from './pages/Wizard';
 import { Preview } from './Preview';
+import { SECTIONS, type SectionId } from './sections';
 
 interface Props {
   engine: Engine;
@@ -16,7 +18,23 @@ interface Props {
   pollMs?: number;
 }
 
-type Tab = 'looks' | 'taskbar' | 'theme' | 'widgets' | 'pc' | 'safety' | 'preferences';
+type Tab = SectionId | 'looks' | 'widgets' | 'pc' | 'safety' | 'preferences';
+
+const TABS: [Tab, TextKey][] = [
+  ['looks', 'tabLooks'],
+  ['taskbar', 'tabTaskbar'],
+  ['start', 'tabStart'],
+  ['explorer', 'tabExplorer'],
+  ['theme', 'tabTheme'],
+  ['animations', 'tabAnimations'],
+  ['games', 'tabGames'],
+  ['widgets', 'tabWidgets'],
+  ['pc', 'tabPc'],
+  ['safety', 'tabSafety'],
+  ['preferences', 'tabPreferences'],
+];
+
+const isSection = (tab: Tab): tab is SectionId => SECTIONS.some((s) => s.id === tab);
 
 export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const [state, setState] = useState<EngineState | null>(null);
@@ -76,7 +94,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     setBusy(true);
     try {
       const reply = await engine.send(cmd, payload);
-      setApplyFailed(cmd === 'apply' && !reply.ok);
+      setApplyFailed((cmd === 'apply' || cmd === 'applyProfile') && !reply.ok);
       if (reply.ok) setDraft({});
       if (reply.ok && cmd === 'keep') widgetsBefore.current = null;
       await refresh();
@@ -167,11 +185,6 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
 
   const get = (id: string) => draft[id] ?? currentValue(state, id);
   const set = (id: string, value: number) => setDraft((d) => ({ ...d, [id]: value }));
-  const toggle = (id: string) => ({ checked: get(id) === 1, onChange: (on: boolean) => set(id, on ? 1 : 0) });
-  const mode = [
-    { value: 1, label: t('light') },
-    { value: 0, label: t('dark') },
-  ];
   const changes = changedValues(state, draft);
   const widgets: WidgetSettings = widgetDraft ?? widgetsOf(config);
   const widgetsChanged =
@@ -183,7 +196,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     <main>
       {state.rollbackProblem && <p role="alert" className="notice">{t('rollbackProblem')}</p>}
       <nav role="tablist" aria-label="WinCust">
-        {([['looks', 'tabLooks'], ['taskbar', 'tabTaskbar'], ['theme', 'tabTheme'], ['widgets', 'tabWidgets'], ['pc', 'tabPc'], ['safety', 'tabSafety'], ['preferences', 'tabPreferences']] as const).map(([id, label]) => (
+        {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
             {t(label)}
           </button>
@@ -204,39 +217,16 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
             </div>
           </section>
         )}
-        {tab === 'taskbar' && (
-          <>
-            <Choice
-              label={t('alignment')}
-              value={get('taskbar.alignment')}
-              options={[
-                { value: 0, label: t('left') },
-                { value: 1, label: t('center') },
-              ]}
-              onChange={(value) => set('taskbar.alignment', value)}
-            />
-            <Choice
-              label={t('search')}
-              value={get('taskbar.search')}
-              options={[
-                { value: 0, label: t('searchHidden') },
-                { value: 1, label: t('searchIcon') },
-                { value: 2, label: t('searchBox') },
-                { value: 3, label: t('searchIconLabel') },
-              ]}
-              onChange={(value) => set('taskbar.search', value)}
-            />
-            <Toggle label={t('seconds')} {...toggle('taskbar.seconds')} />
-            <Toggle label={t('taskView')} {...toggle('taskbar.taskView')} />
-          </>
-        )}
-        {tab === 'theme' && (
-          <>
-            <Choice label={t('appsMode')} value={get('theme.apps')} options={mode} onChange={(v) => set('theme.apps', v)} />
-            <Choice label={t('systemMode')} value={get('theme.system')} options={mode} onChange={(v) => set('theme.system', v)} />
-            <Toggle label={t('transparency')} {...toggle('theme.transparency')} />
-            <Toggle label={t('accent')} {...toggle('theme.accentOnTaskbar')} />
-          </>
+        {isSection(tab) && <Section section={tab} state={state} get={get} set={set} t={t} />}
+        {tab === 'animations' && <p className="hint">{t('animationsNote')}</p>}
+        {tab === 'games' && (
+          <Profiles
+            engine={engine}
+            pending={pending}
+            busy={busy}
+            onApply={async (profile) => void (await run('applyProfile', { profile }))}
+            t={t}
+          />
         )}
         {tab === 'widgets' && <Widgets engine={engine} value={widgets} onChange={setWidgetDraft} t={t} />}
         {tab === 'pc' && <Pc engine={engine} t={t} />}
@@ -244,7 +234,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
         {tab === 'safety' && <Safety engine={engine} t={t} onChanged={refresh} />}
       </div>
 
-      <Preview get={get} widgets={widgets} t={t} />
+      <Preview get={get} widgets={widgets} tab={tab} t={t} />
 
       <footer>
         {pending ? (

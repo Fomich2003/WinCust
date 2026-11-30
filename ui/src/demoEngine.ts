@@ -1,4 +1,5 @@
 import type { Engine, Reply } from './engine';
+import { SECTIONS } from './sections';
 
 // Development only: an in-memory stand-in so the window can be opened in a browser. It changes nothing in Windows.
 export function createDemoEngine(): Engine {
@@ -11,6 +12,8 @@ export function createDemoEngine(): Engine {
     'taskbar.seconds': null,
     'taskbar.taskView': null,
     'taskbar.search': 2,
+    ...Object.fromEntries(SECTIONS.flatMap((s) => s.controls).map((c) => [c.id, null])),
+    'explorer.hideExtensions': 1,
   };
   let before: Record<string, number | null> | null = null;
   let deadline = 0;
@@ -37,7 +40,7 @@ export function createDemoEngine(): Engine {
           return {
             ok: true,
             settings: Object.fromEntries(
-              Object.entries(values).map(([id, value]) => [id, { value, min: 0, max: id === 'taskbar.search' ? 3 : 1 }]),
+              Object.entries(values).map(([id, value]) => [id, { value, min: 0, max: 3, available: true }]),
             ),
             pending: before !== null,
             secondsLeft: before ? Math.ceil((deadline - Date.now()) / 1000) : 0,
@@ -70,6 +73,16 @@ export function createDemoEngine(): Engine {
           };
         case 'accounts':
           return { ok: true, accounts: [{ name: 'Demo', current: true }, { name: 'Guest', current: false }] };
+        case 'profiles':
+          return {
+            ok: true,
+            active: 'standard',
+            profiles: [
+              { id: 'standard', changes: {} },
+              { id: 'games', changes: { 'power.acMode': { from: 0, to: 1 }, 'anim.client': { from: 1, to: 0 } } },
+              { id: 'work', changes: {} },
+            ],
+          };
         case 'pcInfo':
           return { ok: true, pc: { manufacturer: 'Demo', model: 'PC', board: null, biosVersion: '1.0', biosDate: null, cpu: 'Demo CPU', uefi: true, secureBoot: true, refreshRate: 60, memory: [{ megabytes: 8192, ratedMts: 3200, configuredMts: 2666 }], gpus: ['Demo GPU'] } };
         case 'advice':

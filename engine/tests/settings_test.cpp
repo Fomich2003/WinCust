@@ -37,12 +37,29 @@ TEST_CASE("the allowlist holds exactly the approved settings") {
     CHECK(ids.size() == settingDefs().size());
     CHECK(ids == std::set<std::string>{"theme.apps", "theme.system", "theme.transparency",
                                        "theme.accentOnTaskbar", "taskbar.alignment", "taskbar.seconds",
-                                       "taskbar.taskView", "taskbar.search"});
+                                       "taskbar.taskView", "taskbar.search", "taskbar.combine",
+                                       "taskbar.badges", "taskbar.flashing", "taskbar.desktopCorner", "start.layout",
+                                       "start.recommendations", "start.recentItems", "start.recentApps",
+                                       "start.allPins", "explorer.hideExtensions", "explorer.hidden",
+                                       "explorer.openTo", "explorer.compact", "explorer.checkBoxes",
+                                       "theme.accentOnTitles", "game.mode", "power.acMode", "anim.client",
+                                       "anim.minimize", "anim.menu", "visual.shadow", "visual.dragFull"});
 }
 
 TEST_CASE("every setting lives under the current user's Windows settings") {
     for (const SettingDef& d : settingDefs()) {
-        CHECK(d.subkey.starts_with(LR"(Software\Microsoft\Windows\CurrentVersion\)"));
+        if (d.kind != SettingKind::Registry) {
+            CHECK(d.subkey.empty());
+            CHECK(d.name.empty());
+            continue;
+        }
+        const bool known = d.subkey.starts_with(LR"(Software\Microsoft\Windows\CurrentVersion\)") ||
+                           d.subkey == LR"(Software\Microsoft\Windows\DWM)" ||
+                           d.subkey == LR"(Software\Microsoft\GameBar)";
+        CHECK(known);
+        CHECK_FALSE(d.subkey.starts_with(LR"(Software\Microsoft\Windows\CurrentVersion\Run)"));
+        CHECK_FALSE(d.subkey.starts_with(LR"(Software\Microsoft\Windows\CurrentVersion\Policies)"));
+        CHECK_FALSE(d.name.empty());
         CHECK(d.min <= d.max);
     }
 }

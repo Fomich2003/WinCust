@@ -7,13 +7,24 @@
 
 namespace wincust {
 
-// One registry value the app is allowed to change. The UI only ever sends ids.
+enum class SettingKind {
+    Registry,
+    PowerMode,  // while plugged in: 0 balanced, 1 best performance, 2 best efficiency
+    ClientAnimation,
+    MinimizeAnimation,
+    MenuAnimation,
+    WindowShadow,
+    DragFull,
+};
+
+// One setting the app is allowed to change. The UI only ever sends ids.
 struct SettingDef {
     std::string id;
-    std::wstring subkey;  // under HKCU
+    std::wstring subkey;  // under HKCU; empty for the other kinds
     std::wstring name;
     DWORD min;
     DWORD max;
+    SettingKind kind = SettingKind::Registry;
 };
 
 const std::vector<SettingDef>& settingDefs();

@@ -1,6 +1,6 @@
 # WinCust: design of profiles (stage 2)
 
-Status: **waiting for the owner's approval**. Nothing of stage 2 is built.
+Status: **built on 2026-12-01** after the owner asked for all tabs to work. Left out for now: closing programs, automatic switching, FPS notes, background recording (no primary source). Profiles are compiled into the engine as C++ data, not JSON.
 Labels: **[D]** = decided or said by the owner, **[C]** = builder's call, open to correction.
 
 ## 1. Intent

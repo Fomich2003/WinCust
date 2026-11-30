@@ -24,6 +24,7 @@ public:
 
     void apply(const Config& config);
     void setEditing(bool editing);
+    void setHidden(bool hidden);  // the games profile shows no widgets
     void onTimer();
     void onMusic();
     void onDisplayChange();
@@ -56,6 +57,7 @@ private:
     Config config_;
     ActivityState activity_;
     bool editing_ = false;
+    bool hidden_ = false;
     CpuTimes lastCpu_;
     int cpu_ = 0;
     Traffic traffic_;

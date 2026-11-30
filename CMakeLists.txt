@@ -27,6 +27,7 @@ add_library(wincust_core STATIC
   engine/core/metrics.cpp
   engine/core/pcinfo.cpp
   engine/core/placement.cpp
+  engine/core/profiles.cpp
   engine/core/registry.cpp
   engine/core/settings.cpp
   engine/core/snapshot.cpp
@@ -43,11 +44,12 @@ set(ENGINE_SOURCES
   engine/app/main.cpp
   engine/app/autostart.cpp
   engine/app/system_actions.cpp
+  engine/app/windows_settings.cpp
   engine/app/widgets/music_reader.cpp
   engine/app/widgets/widget_manager.cpp
   engine/app/widgets/widget_window.cpp
   engine/app/engine.manifest)
-set(ENGINE_LIBRARIES wincust_pipe shell32 ole32 d2d1 dwrite wtsapi32 iphlpapi windowsapp)
+set(ENGINE_LIBRARIES wincust_pipe shell32 ole32 d2d1 dwrite wtsapi32 iphlpapi powrprof windowsapp)
 # The Windows Runtime headers are not warning-free.
 set_source_files_properties(engine/app/widgets/music_reader.cpp PROPERTIES COMPILE_OPTIONS "/external:anglebrackets;/external:W0")
 
@@ -90,6 +92,7 @@ add_executable(wincust_tests
   engine/tests/metrics_test.cpp
   engine/tests/pipe_test.cpp
   engine/tests/placement_test.cpp
+  engine/tests/profile_test.cpp
   engine/tests/protocol_test.cpp
   engine/tests/settings_test.cpp
   engine/tests/snapshot_test.cpp)

@@ -252,6 +252,9 @@ TEST_CASE("starting the engine changes no setting and creates no file") {
     h.nowMs = [] { return uint64_t{1}; };
     EngineService service(env.root(), env.dir, h);
     service.start();
-    for (const SettingDef& d : settingDefs()) CHECK_FALSE(env.root().read(d)->present);
+    for (const SettingDef& d : settingDefs()) {
+        if (d.kind == SettingKind::Registry) CHECK_FALSE(env.root().read(d)->present);
+    }
+    CHECK(env.system->values == FakeSystem{}.values);
     CHECK(std::filesystem::is_empty(env.dir));
 }

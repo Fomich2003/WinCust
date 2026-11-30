@@ -18,6 +18,7 @@
 #include "installed_apps.h"
 #include "pipe_server.h"
 #include "system_actions.h"
+#include "windows_settings.h"
 #include "widgets/widget_manager.h"
 
 namespace {
@@ -29,6 +30,7 @@ constexpr UINT kMsgRearm = WM_APP + 2;
 constexpr UINT kMsgConfig = WM_APP + 3;
 constexpr UINT kMsgEdit = WM_APP + 4;
 constexpr UINT kMsgMusic = WM_APP + 5;
+constexpr UINT kMsgProfile = WM_APP + 6;
 constexpr UINT_PTR kTickTimer = 1;
 constexpr UINT_PTR kWidgetTimer = 2;
 constexpr UINT kTrayId = 1;
@@ -50,6 +52,7 @@ void CALLBACK broadcastChange(PTP_CALLBACK_INSTANCE, void*) {
         SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(area),
                             SMTO_ABORTIFHUNG, 200, nullptr);
     }
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);  // Explorer windows redraw their file names
 }
 
 std::filesystem::path dataDir() {
@@ -146,10 +149,13 @@ void saveWidgetPlace(WidgetId id, int x, int y) {
 
 void applyWidgets() {
     Config config;
+    bool hidden = false;
     {
         std::lock_guard lock(g.mutex);
         config = g.service->config();
+        hidden = g.service->activeProfile() == "games";
     }
+    g.widgets->setHidden(hidden);
     g.widgets->apply(config);
 }
 
@@ -164,6 +170,7 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             if (g.service->needsTick()) SetTimer(window, kTickTimer, 250, nullptr);
             return 0;
         }
+        case kMsgProfile:
         case kMsgConfig:
             if (g.widgets) applyWidgets();
             return 0;
@@ -233,6 +240,7 @@ int runEngine(HINSTANCE instance, Options options) {
     hooks.nowMs = [] { return GetTickCount64(); };
     hooks.countdownMs = options.countdownMs;
     hooks.configChanged = [](const Config&) { PostMessageW(g.window, kMsgConfig, 0, 0); };
+    hooks.profileChanged = [](const std::string&) { PostMessageW(g.window, kMsgProfile, 0, 0); };
     hooks.editWidgets = [](bool on) { PostMessageW(g.window, kMsgEdit, on ? 1 : 0, 0); };
 #ifndef WINCUST_TEST_HOST
     hooks.settingsChanged = [] { TrySubmitThreadpoolCallback(broadcastChange, nullptr, nullptr); };
@@ -311,13 +319,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (dir.empty() || pipe.empty()) return 1;
 
     if (__argc == 2 && std::wstring_view(__wargv[1]) == L"--restore") {
-        ApplyService service(RegistryRoot(), dir, [] { broadcastChange(nullptr, nullptr); });
+        ApplyService service(RegistryRoot(L"", std::make_shared<WindowsSettings>()), dir, [] { broadcastChange(nullptr, nullptr); });
         return service.restoreOriginal(false).done ? 0 : 1;
     }
 
     const std::wstring mutexName = L"Local\\WinCustEngine-" + currentUserSid();
     const HANDLE single = CreateMutexW(nullptr, TRUE, mutexName.c_str());
     if (!single || GetLastError() == ERROR_ALREADY_EXISTS) return 0;
-    return runEngine(instance, {RegistryRoot(), dir, pipe, 15000});
+    return runEngine(instance, {RegistryRoot(L"", std::make_shared<WindowsSettings>()), dir, pipe, 15000});
 #endif
 }

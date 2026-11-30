@@ -8,6 +8,7 @@
 
 #include "apply.h"
 #include "config.h"
+#include "profiles.h"
 
 namespace wincust {
 
@@ -20,6 +21,7 @@ public:
     struct Hooks {
         std::function<void()> settingsChanged = [] {};
         std::function<void(const Config&)> configChanged = [](const Config&) {};
+        std::function<void(const std::string&)> profileChanged = [](const std::string&) {};
         std::function<void(bool)> editWidgets = [](bool) {};
         std::function<bool()> autostartGet = [] { return false; };
         std::function<bool(bool)> autostartSet = [](bool) { return false; };
@@ -48,12 +50,18 @@ public:
 
     ApplyService::RestoreReport restoreAll(bool overwriteOutside);
     const Config& config() const { return config_; }
+    const std::string& activeProfile() const { return profile_.active; }
     bool setConfig(const Config& config);
 
 private:
     using Reply = nlohmann::json;
 
     Reply getState() const;
+    Reply keep();
+    Reply listProfiles() const;
+    Reply applyProfile(const nlohmann::json& message);
+    bool rollBack();
+    bool setProfile(ProfileState state);
     Reply apply(const nlohmann::json& message);
     Reply changeConfig(const nlohmann::json& message);
     Reply confirmed(const std::string& name, const nlohmann::json& message);
@@ -64,6 +72,9 @@ private:
     std::filesystem::path configPath_;
     ApplyService apply_;
     Config config_;
+    std::filesystem::path profilePath_;
+    ProfileState profile_;
+    std::optional<ProfileState> nextProfile_;  // becomes active when the user keeps the change
     uint64_t deadline_ = 0;  // 0 = no countdown
     bool rollbackProblem_ = false;
 };

@@ -73,7 +73,7 @@ void WidgetManager::apply(const Config& config) {
     for (const WidgetId id : kAll) {
         const WidgetPlace place = config.place(id);
         auto& slot = window(id);
-        if (!place.enabled) {
+        if (!place.enabled || hidden_) {
             slot.reset();
             continue;
         }
@@ -98,6 +98,12 @@ void WidgetManager::setEditing(bool editing) {
     for (const auto& w : windows_) {
         if (w) w->setEditing(editing);
     }
+}
+
+void WidgetManager::setHidden(bool hidden) {
+    if (hidden == hidden_) return;
+    hidden_ = hidden;
+    apply(config_);
 }
 
 void WidgetManager::onTimer() {
