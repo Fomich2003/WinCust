@@ -4,6 +4,7 @@ import type { Config, Engine, EngineState } from './engine';
 import { changedValues, currentValue, type Draft, type Language, pickLanguage, translator } from './model';
 import { LOOKS, type Look } from './looks';
 import { Pc } from './pages/Pc';
+import { Preferences } from './pages/Preferences';
 import { Safety } from './pages/Safety';
 import { type WidgetSettings, Widgets } from './pages/Widgets';
 import { Wizard } from './pages/Wizard';
@@ -15,7 +16,7 @@ interface Props {
   pollMs?: number;
 }
 
-type Tab = 'looks' | 'taskbar' | 'theme' | 'widgets' | 'pc' | 'safety';
+type Tab = 'looks' | 'taskbar' | 'theme' | 'widgets' | 'pc' | 'safety' | 'preferences';
 
 export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const [state, setState] = useState<EngineState | null>(null);
@@ -173,7 +174,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     <main>
       {state.rollbackProblem && <p role="alert" className="notice">{t('rollbackProblem')}</p>}
       <nav role="tablist" aria-label="WinCust">
-        {([['looks', 'tabLooks'], ['taskbar', 'tabTaskbar'], ['theme', 'tabTheme'], ['widgets', 'tabWidgets'], ['pc', 'tabPc'], ['safety', 'tabSafety']] as const).map(([id, label]) => (
+        {([['looks', 'tabLooks'], ['taskbar', 'tabTaskbar'], ['theme', 'tabTheme'], ['widgets', 'tabWidgets'], ['pc', 'tabPc'], ['safety', 'tabSafety'], ['preferences', 'tabPreferences']] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
             {t(label)}
           </button>
@@ -230,6 +231,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
         )}
         {tab === 'widgets' && <Widgets engine={engine} value={widgets} onChange={setWidgetDraft} t={t} />}
         {tab === 'pc' && <Pc engine={engine} t={t} />}
+        {tab === 'preferences' && <Preferences engine={engine} language={language} onConfig={setConfig} t={t} />}
         {tab === 'safety' && <Safety engine={engine} t={t} onChanged={refresh} />}
       </div>
 

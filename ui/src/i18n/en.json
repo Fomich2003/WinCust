@@ -97,5 +97,9 @@
   "looksNote": "Choose a look, then change the details in the other tabs.",
   "lookNight": "Night minimal",
   "lookLight": "Light and calm",
-  "lookControl": "Everything in sight"
+  "lookControl": "Everything in sight",
+  "tabPreferences": "Preferences",
+  "autostart": "Start with Windows",
+  "autostartHint": "Needed only for widgets: the small engine starts when you sign in, the window does not.",
+  "saveFailed": "This could not be saved."
 }

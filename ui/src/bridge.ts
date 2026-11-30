@@ -11,7 +11,7 @@ interface Waiting {
 }
 
 // Sends JSON lines to the WebView2 shell, which passes them to the engine.
-export function createBridge(host: WebViewHost, timeoutMs = 5000): Engine {
+export function createBridge(host: WebViewHost, timeoutMs = 15000): Engine {
   let nextId = 1;
   const waiting = new Map<number, Waiting>();
 
