@@ -115,7 +115,7 @@
 
 ### Task 8: Safe verification and measurement
 
-- [ ] **Step 1:** Disposable environment (Sandbox or second account, Dmytro's choice): full apply, keep, restore; export the touched keys before and after; expect zero differences. Any setting that does not work or restore on build 26300 is removed from Task 1's list.
+- [ ] **Step 1:** Disposable environment (Sandbox or second account, the owner's choice): full apply, keep, restore; export the touched keys before and after; expect zero differences. Any setting that does not work or restore on build 26300 is removed from Task 1's list.
 - [ ] **Step 2:** Kill the engine during the countdown, restart, expect restored state.
 - [ ] **Step 3:** Measure private memory and CPU for 10 idle minutes; write numbers to `docs/measurements.md`.
-- [ ] **Step 4:** Dmytro's real account, one setting at a time, only after his yes; he checks that Vanguard and FACEIT start.
+- [ ] **Step 4:** the owner's real account, one setting at a time, only after his yes; he checks that Vanguard and FACEIT start.
