@@ -1,0 +1,73 @@
+#include "registry.h"
+
+#include <utility>
+
+namespace wincust {
+
+namespace {
+
+class Key {
+public:
+    ~Key() {
+        if (handle_) RegCloseKey(handle_);
+    }
+    Key() = default;
+    Key(const Key&) = delete;
+    Key& operator=(const Key&) = delete;
+
+    HKEY get() const { return handle_; }
+    HKEY* out() { return &handle_; }
+
+private:
+    HKEY handle_ = nullptr;
+};
+
+}  // namespace
+
+RegistryRoot::RegistryRoot(std::wstring prefix) : prefix_(std::move(prefix)) {}
+
+std::wstring RegistryRoot::path(const SettingDef& def) const {
+    return prefix_ + def.subkey;
+}
+
+std::optional<RegValue> RegistryRoot::read(const SettingDef& def) const {
+    Key key;
+    LSTATUS status = RegOpenKeyExW(HKEY_CURRENT_USER, path(def).c_str(), 0, KEY_QUERY_VALUE, key.out());
+    if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) return RegValue{};
+    if (status != ERROR_SUCCESS) return std::nullopt;
+
+    RegValue value;
+    DWORD size = 0;
+    status = RegQueryValueExW(key.get(), def.name.c_str(), nullptr, &value.type, nullptr, &size);
+    if (status == ERROR_FILE_NOT_FOUND) return RegValue{};
+    if (status != ERROR_SUCCESS) return std::nullopt;
+
+    // The value can grow between the two calls, so retry a few times.
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        value.data.resize(size);
+        status = RegQueryValueExW(key.get(), def.name.c_str(), nullptr, &value.type, value.data.data(), &size);
+        if (status == ERROR_MORE_DATA) continue;
+        if (status == ERROR_FILE_NOT_FOUND) return RegValue{};
+        if (status != ERROR_SUCCESS) return std::nullopt;
+        value.data.resize(size);
+        value.present = true;
+        return value;
+    }
+    return std::nullopt;
+}
+
+bool RegistryRoot::writeDword(const SettingDef& def, DWORD value) const {
+    return RegSetKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str(), REG_DWORD, &value,
+                           sizeof(value)) == ERROR_SUCCESS;
+}
+
+bool RegistryRoot::restore(const SettingDef& def, const RegValue& value) const {
+    if (!value.present) {
+        const LSTATUS status = RegDeleteKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str());
+        return status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND;
+    }
+    return RegSetKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str(), value.type, value.data.data(),
+                           static_cast<DWORD>(value.data.size())) == ERROR_SUCCESS;
+}
+
+}  // namespace wincust
