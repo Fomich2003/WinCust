@@ -4,7 +4,7 @@ A light, reversible customization app for Windows 11. **Early version: expect ro
 
 ## Download
 
-[Releases](https://github.com/Fomich2003/WinCust/releases). The files are not signed yet: the project is applying to SignPath Foundation for free code signing (see the [code signing policy](docs/CODE_SIGNING_POLICY.md)). Until it is accepted, Smart App Control may block them.
+[Releases](https://github.com/Fomich2003/WinCust/releases). The files are not signed yet: the project has applied to SignPath Foundation for free code signing (see the [code signing policy](docs/CODE_SIGNING_POLICY.md)). Until it is accepted, Smart App Control may block them.
 
 ## Principles
 
@@ -43,7 +43,7 @@ To remove it: exit it from the tray, run `WinCustEngine.exe --remove`, delete th
 
 ## Code signing policy
 
-Releases are **not signed yet**, so Windows Smart App Control may block them. An application to SignPath Foundation is being prepared. Roles, privacy and what will be signed: [docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md).
+Releases are **not signed yet**, so Windows Smart App Control may block them. An application to SignPath Foundation has been submitted. Roles, privacy and what will be signed: [docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md).
 
 ## Privacy
 
