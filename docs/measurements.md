@@ -14,3 +14,14 @@ Limits of this run:
 - The check does not see pixels. It is not confirmed that the widgets were drawn while measured; if they were paused, the real numbers are higher.
 - A fresh Sandbox user, not a real account, and not necessarily the same Windows build.
 - GPU use, games and anti-cheats were not tested.
+
+## 2026-12-01, hosted GitHub runner, release build of commit 1c300d3, unsigned
+
+CI job `live` (`scripts/sandbox/check.ps1`): 30 checks passed, 0 failed.
+
+- All 30 settings were available and applied; every compared value was back after the countdown, "Return everything", a killed engine, `--restore`, and switching from Games to Standard.
+- All 6 widgets were drawn (their windows became visible).
+- The window opened and showed the first wizard step, so the page loaded and reached the engine.
+- Engine with all widgets: 5.5 MB private memory, 0.039% CPU over 60 s (budget: 20 MB, 0.2%, 10 minutes).
+
+Limits: a server edition of Windows, one 60 s sample, nobody looked at the screen, no games, anti-cheats or GPU measurement.
