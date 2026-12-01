@@ -21,8 +21,15 @@ jobs:
           node-version: 24
       - name: Check that the tag matches the version of the programs
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
+          # Values reach scripts through the environment only: a tag name must never become code.
+          if ($env:TAG -cnotmatch '\Av\d+\.\d+\.\d+\z') {
+            Write-Error 'The tag must look like v1.2.3.'
+            exit 1
+          }
+          $version = $env:TAG.Substring(1)
           if (-not (Select-String -Path engine/app/wincust.rc -SimpleMatch """FileVersion"", ""$version""")) {
             Write-Error "The tag says $version, engine/app/wincust.rc does not."
             exit 1
@@ -66,9 +73,12 @@ jobs:
           }
       - name: Pack
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+          SIGNED: ${{ steps.sign.outcome == 'success' }}
         run: |
-          $suffix = if ('${{ steps.sign.outcome }}' -eq 'success') { '' } else { '-unsigned' }
-          $zip = "WinCust-${{ github.ref_name }}$suffix.zip"
+          $suffix = if ($env:SIGNED -eq 'true') { '' } else { '-unsigned' }
+          $zip = "WinCust-$env:TAG$suffix.zip"
           New-Item -ItemType Directory release | Out-Null
           Compress-Archive out/WinCust "release/$zip"
           "$((Get-FileHash "release/$zip" -Algorithm SHA256).Hash.ToLower())  $zip" | Set-Content "release/$zip.sha256"
@@ -94,11 +104,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          SIGNED: ${{ needs.build.outputs.signed }}
         run: |
           $files = Get-ChildItem release -File | ForEach-Object { $_.FullName }
           $notes = "Early version for Windows 11. Read the README first.`n`n"
-          if ('${{ needs.build.outputs.signed }}' -ne 'true') {
+          if ($env:SIGNED -ne 'true') {
             $notes += "These files are not signed, so Smart App Control may block them."
           }
-          gh release create $env:TAG @files --repo '${{ github.repository }}' --draft --prerelease --title "WinCust $env:TAG" --notes $notes
+          gh release create $env:TAG @files --repo $env:REPO --draft --prerelease --title "WinCust $env:TAG" --notes $notes
           exit $LASTEXITCODE
