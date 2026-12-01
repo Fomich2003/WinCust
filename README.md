@@ -2,6 +2,10 @@
 
 A light, reversible customization app for Windows 11. **Early version: expect rough edges.**
 
+## Download
+
+[Releases](https://github.com/Fomich2003/WinCust/releases). The files are not signed yet: the project is applying to SignPath Foundation for free code signing (see the [code signing policy](docs/CODE_SIGNING_POLICY.md)). Until it is accepted, Smart App Control may block them.
+
 ## Principles
 
 - Nothing changes on first launch. Windows changes only after **Apply**, and goes back by itself unless you confirm within 15 seconds.
