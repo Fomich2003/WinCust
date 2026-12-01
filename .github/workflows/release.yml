@@ -1,0 +1,104 @@
+name: Release
+
+# Pushing a tag like v0.1.0 builds, tests and prepares a DRAFT release. Publishing it is done by hand.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    outputs:
+      signed: ${{ steps.sign.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check that the tag matches the version of the programs
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          if (-not (Select-String -Path engine/app/wincust.rc -SimpleMatch """FileVersion"", ""$version""")) {
+            Write-Error "The tag says $version, engine/app/wincust.rc does not."
+            exit 1
+          }
+      - name: Test the engine
+        shell: cmd
+        run: scripts\test.cmd
+      - name: Build the package
+        shell: cmd
+        run: scripts\package.cmd
+      - name: Test the window
+        working-directory: ui
+        run: npm test
+      - name: Keep the unsigned programs
+        id: unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: programs-unsigned
+          path: out/WinCust/*.exe
+          if-no-files-found: error
+      - name: Sign with SignPath
+        id: sign
+        # Only once SignPath has accepted the project and the variable is set. Each request is approved by hand.
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: WinCust
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 1500
+          output-artifact-directory: signed
+      - name: Use the signed programs
+        if: steps.sign.outcome == 'success'
+        shell: pwsh
+        run: |
+          Copy-Item signed/*.exe out/WinCust -Force
+          foreach ($file in Get-ChildItem out/WinCust/*.exe) {
+            if ((Get-AuthenticodeSignature $file).Status -ne 'Valid') { Write-Error "$file is not validly signed"; exit 1 }
+          }
+      - name: Pack
+        shell: pwsh
+        run: |
+          $suffix = if ('${{ steps.sign.outcome }}' -eq 'success') { '' } else { '-unsigned' }
+          $zip = "WinCust-${{ github.ref_name }}$suffix.zip"
+          New-Item -ItemType Directory release | Out-Null
+          Compress-Archive out/WinCust "release/$zip"
+          "$((Get-FileHash "release/$zip" -Algorithm SHA256).Hash.ToLower())  $zip" | Set-Content "release/$zip.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release
+          path: release
+      - name: Prepare a draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $files = Get-ChildItem release -File | ForEach-Object { $_.FullName }
+          $notes = "Early version for Windows 11. Read the README first.`n`n"
+          if ('${{ needs.build.outputs.signed }}' -ne 'true') {
+            $notes += "These files are not signed, so Smart App Control may block them."
+          }
+          gh release create $env:TAG @files --repo '${{ github.repository }}' --draft --prerelease --title "WinCust $env:TAG" --notes $notes
+          exit $LASTEXITCODE

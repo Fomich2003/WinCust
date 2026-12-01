@@ -174,6 +174,32 @@ try {
     Write-Log "ERROR $($_.Exception.Message)"
     if ($hosted) { Write-Host "::error::$($_.Exception.Message) line $($_.InvocationInfo.ScriptLineNumber)" }
 }
+# Removal. Runs after everything else: it deletes the data of WinCust.
+try {
+    Get-Process WinCust, WinCustEngine -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Seconds 1
+    $engine = Start-Engine
+    $blocked = Start-Process "$app\WinCustEngine.exe" -ArgumentList '--remove' -Wait -PassThru
+    Assert-That ($blocked.ExitCode -eq 2) '--remove refuses while the engine runs'
+    $pipe = Connect-Engine
+    Assert-That (Send-Command $pipe 'apply' @{ values = $all }).ok 'apply before --remove'
+    Assert-That (Send-Command $pipe 'keep').ok 'keep before --remove'
+    $config = (Send-Command $pipe 'getConfig').config
+    Assert-That (Send-Command $pipe 'setConfig' @{ config = $config; autostart = $true }).ok 'autostart on'
+    $pipe.Dispose()
+    Stop-Process -Id $engine.Id -Force
+    Start-Sleep -Seconds 1
+    $remove = Start-Process "$app\WinCustEngine.exe" -ArgumentList '--remove' -Wait -PassThru
+    Assert-That ($remove.ExitCode -eq 0) '--remove succeeds'
+    Assert-That ((Get-Values) -eq $before) '--remove returns every setting'
+    Assert-That ($null -eq (Get-ItemProperty "$cv\Run" -Name WinCust -ErrorAction SilentlyContinue)) '--remove turns autostart off'
+    Assert-That (-not (Test-Path "$env:LOCALAPPDATA\WinCust\config.json")) '--remove deletes the data'
+} catch {
+    $script:failed++
+    Write-Log "ERROR $($_.Exception.Message)"
+    if ($hosted) { Write-Host "::error::removal check: $($_.Exception.Message)" }
+}
+
 # The window: it must open, load its page and reach the engine (the first screen needs the engine's answer).
 if ($hosted) {
     try {

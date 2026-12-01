@@ -1,6 +1,6 @@
 # WinCust
 
-A light, reversible customization app for Windows 11. **Work in progress: there is no usable release yet.**
+A light, reversible customization app for Windows 11. **Early version: expect rough edges.**
 
 ## Principles
 
@@ -15,6 +15,7 @@ A light, reversible customization app for Windows 11. **Work in progress: there 
 |---|---|
 | `engine/` | C++20 engine: settings, snapshots, rollback |
 | `ui/` | React window |
+| `shell/` | Program that shows the window (WebView2) |
 | `shared/` | Message protocol between them |
 | `docs/` | Design and plan |
 
@@ -29,6 +30,20 @@ npm run dev                 open the window in a browser with a demo engine
 ```
 
 The tests use only `HKCU\Software\WinCust\Test` and temporary folders.
+
+## What it changes, and removal
+
+WinCust changes Windows settings of the current user only (theme, taskbar, Start, Explorer, animations, power mode and Game Mode), and only after **Apply**. It can show widgets on the desktop. It never changes the BIOS; it only reads and explains.
+
+To remove it: exit it from the tray, run `WinCustEngine.exe --remove`, delete the folder. Details: [code signing policy](docs/CODE_SIGNING_POLICY.md).
+
+## Code signing policy
+
+Releases are **not signed yet**, so Windows Smart App Control may block them. An application to SignPath Foundation is being prepared. Roles, privacy and what will be signed: [docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md).
+
+## Privacy
+
+No network requests and no telemetry. This program will not transfer any information to other networked systems unless specifically requested by the user.
 
 ## License
 

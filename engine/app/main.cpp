@@ -328,6 +328,20 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const std::wstring pipe = userPipeName();
     if (dir.empty() || pipe.empty()) return 1;
 
+    // Before the folder is deleted: settings back, autostart off, data gone. 2: the engine is still running.
+    if (__argc == 2 && std::wstring_view(__wargv[1]) == L"--remove") {
+        const HANDLE running = OpenMutexW(SYNCHRONIZE, FALSE, (L"Global\\WinCustEngine-" + currentUserSid()).c_str());
+        if (running) {
+            CloseHandle(running);
+            return 2;
+        }
+        ApplyService service(RegistryRoot(L"", std::make_shared<WindowsSettings>()), dir, [] { broadcastChange(nullptr, nullptr); });
+        if (!service.restoreOriginal(false).done || !setAutostart(false)) return 1;
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+        return ec ? 1 : 0;
+    }
+
     if (__argc == 2 && std::wstring_view(__wargv[1]) == L"--restore") {
         ApplyService service(RegistryRoot(L"", std::make_shared<WindowsSettings>()), dir, [] { broadcastChange(nullptr, nullptr); });
         return service.restoreOriginal(false).done ? 0 : 1;

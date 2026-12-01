@@ -44,7 +44,7 @@ jobs:
       - name: Build the release
         shell: cmd
         run: scripts\package.cmd
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: WinCust-unsigned
           path: out/WinCust
@@ -58,7 +58,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: WinCust-unsigned
           path: live
@@ -68,7 +68,7 @@ jobs:
           New-Item -ItemType Directory -Force results | Out-Null
           & .\scripts\sandbox\check.ps1 -App "$PWD\live" -Results "$PWD\results"
           exit $LASTEXITCODE
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-check
