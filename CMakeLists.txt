@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(WinCust LANGUAGES CXX)
+project(WinCust LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 add_library(wincust_build INTERFACE)
-target_compile_options(wincust_build INTERFACE /W4 /WX /permissive- /utf-8 /guard:cf)
+target_compile_options(wincust_build INTERFACE $<$<COMPILE_LANGUAGE:CXX>:/W4 /WX /permissive- /utf-8 /guard:cf>)
 target_compile_definitions(wincust_build INTERFACE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 
 # The BIOS rules are built into the engine, so nobody can swap the file on disk.
@@ -48,6 +48,7 @@ set(ENGINE_SOURCES
   engine/app/widgets/music_reader.cpp
   engine/app/widgets/widget_manager.cpp
   engine/app/widgets/widget_window.cpp
+  engine/app/wincust.rc
   engine/app/engine.manifest)
 set(ENGINE_LIBRARIES wincust_pipe shell32 ole32 d2d1 dwrite wtsapi32 iphlpapi powrprof windowsapp)
 # The Windows Runtime headers are not warning-free.
@@ -69,7 +70,7 @@ add_library(wincust_client STATIC shell/engine_client.cpp)
 target_include_directories(wincust_client PUBLIC shell)
 target_link_libraries(wincust_client PUBLIC wincust_pipe)
 
-add_executable(WinCust WIN32 shell/main.cpp engine/app/engine.manifest)
+add_executable(WinCust WIN32 shell/main.cpp engine/app/wincust.rc engine/app/engine.manifest)
 target_include_directories(WinCust SYSTEM PRIVATE ${webview2_SOURCE_DIR}/build/native/include)
 target_link_libraries(WinCust PRIVATE wincust_client wincust_pipe shell32 ole32 version
   ${webview2_SOURCE_DIR}/build/native/x64/WebView2LoaderStatic.lib)

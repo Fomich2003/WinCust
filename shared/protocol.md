@@ -5,7 +5,7 @@ One JSON object per line, UTF-8, at most 64 KB. Every request has an integer `id
 | cmd | Request fields | Reply fields |
 |---|---|---|
 | `getState` | | `settings` (id -> `value` or null, `min`, `max`, `available`), `pending`, `secondsLeft`, `rollbackProblem` |
-| `apply` | `values` (setting id -> integer) | `secondsLeft`; on failure `failedId` |
+| `apply` | `values` (setting id -> integer), `config` (optional: widgets that go back with the settings) | `secondsLeft`; on failure `failedId` |
 | `keep`, `undo` | | |
 | `restoreAll` | `overwriteOutside` (bool, optional) | `changedOutside`, `failed` |
 | `profiles` | | `active`, `profiles` (`id`, `changes`: setting id -> `from`, `to`) |

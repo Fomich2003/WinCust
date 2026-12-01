@@ -61,6 +61,7 @@ private:
     Reply listProfiles() const;
     Reply applyProfile(const nlohmann::json& message);
     bool rollBack();
+    void restoreWidgets();
     bool setProfile(ProfileState state);
     Reply apply(const nlohmann::json& message);
     Reply changeConfig(const nlohmann::json& message);
@@ -73,6 +74,7 @@ private:
     ApplyService apply_;
     Config config_;
     std::filesystem::path profilePath_;
+    std::filesystem::path widgetsBeforePath_;  // exists while an Apply that also changed widgets waits for Keep
     ProfileState profile_;
     std::optional<ProfileState> nextProfile_;  // becomes active when the user keeps the change
     uint64_t deadline_ = 0;  // 0 = no countdown

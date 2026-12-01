@@ -41,8 +41,6 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const [config, setConfig] = useState<Config | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [widgetDraft, setWidgetDraft] = useState<WidgetSettings | null>(null);
-  // Widgets as they were before an Apply that is still waiting for Keep.
-  const widgetsBefore = useRef<WidgetSettings | null>(null);
   const [tab, setTab] = useState<Tab>('taskbar');
   const [offline, setOffline] = useState(false);
   const [applyFailed, setApplyFailed] = useState(false);
@@ -96,7 +94,6 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
       const reply = await engine.send(cmd, payload);
       setApplyFailed((cmd === 'apply' || cmd === 'applyProfile') && !reply.ok);
       if (reply.ok) setDraft({});
-      if (reply.ok && cmd === 'keep') widgetsBefore.current = null;
       await refresh();
       return reply.ok;
     } catch {
@@ -131,33 +128,36 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     [engine],
   );
 
-  // The countdown ended without Keep: the widgets go back together with the settings.
+  // The engine takes widgets back together with the settings, so read them again when a countdown ends.
   const wasPending = useRef(false);
   useEffect(() => {
-    const before = widgetsBefore.current;
-    if (wasPending.current && !pending && before) {
-      widgetsBefore.current = null;
-      void saveWidgets(before);
-    }
+    if (wasPending.current && !pending) void load();
     wasPending.current = pending;
-  }, [pending, saveWidgets]);
+  }, [pending, load]);
 
-  const applyAll = async (changes: Draft, current: WidgetSettings) => {
-    const wanted = widgetDraft;
-    const withSettings = Object.keys(changes).length > 0;
-    if (withSettings) {
-      widgetsBefore.current = wanted ? current : null;
-      if (!(await run('apply', { values: changes }))) {
-        widgetsBefore.current = null;
+  const applyAll = async (changes: Draft) => {
+    if (Object.keys(changes).length === 0) {
+      if (!widgetDraft) return;
+      setBusy(true);
+      const saved = await saveWidgets(widgetDraft);
+      setBusy(false);
+      setApplyFailed(!saved);
+      if (saved) setWidgetDraft(null);
+      return;
+    }
+    let payload: Record<string, unknown> = { values: changes };
+    if (widgetDraft) {
+      const latest = await engine.send('getConfig').catch(() => null);
+      if (!latest?.ok) {
+        setOffline(true);
         return;
       }
+      const base = latest.config as Config;
+      payload = { values: changes, config: { ...base, ...atPlacesOf(widgetDraft, base) } };
     }
-    if (!wanted) return;
-    setBusy(true);
-    const saved = await saveWidgets(wanted);
-    setBusy(false);
-    setApplyFailed(!saved);
-    if (saved) setWidgetDraft(null);
+    if (!(await run('apply', payload))) return;
+    if (payload.config) setConfig(payload.config as Config);
+    setWidgetDraft(null);
   };
 
   const chooseLook = (look: Look, current: WidgetSettings) => {
@@ -252,7 +252,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
               type="button"
               className="primary"
               disabled={busy || count === 0}
-              onClick={() => void applyAll(changes, widgetsOf(config))}
+              onClick={() => void applyAll(changes)}
             >
               {t('apply')}
             </button>

@@ -50,3 +50,26 @@ jobs:
           path: out/WinCust
           if-no-files-found: error
           retention-days: 14
+
+  live:
+    # The real programs on a disposable Windows: apply every setting, roll back, compare.
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: WinCust-unsigned
+          path: live
+      - name: Check
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force results | Out-Null
+          & .\scripts\sandbox\check.ps1 -App "$PWD\live" -Results "$PWD\results"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-check
+          path: results

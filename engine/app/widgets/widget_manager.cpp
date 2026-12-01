@@ -15,8 +15,6 @@ namespace wincust {
 
 namespace {
 
-constexpr WidgetId kAll[] = {WidgetId::Clock, WidgetId::System,  WidgetId::Network,
-                             WidgetId::Disk,  WidgetId::Battery, WidgetId::Music};
 constexpr float kTextSize = 18;
 constexpr uint64_t kDiskEveryMs = 60000;
 
@@ -70,7 +68,7 @@ bool WidgetManager::any() const {
 
 void WidgetManager::apply(const Config& config) {
     config_ = config;
-    for (const WidgetId id : kAll) {
+    for (const WidgetId id : kAllWidgets) {
         const WidgetPlace place = config.place(id);
         auto& slot = window(id);
         if (!place.enabled || hidden_) {
@@ -135,7 +133,7 @@ void WidgetManager::refresh() {
         activity_.fullScreen = fullScreenInFront();
         if (!shouldPause(activity_)) {
             if (music_) music_->request();
-            for (const WidgetId id : kAll) {
+            for (const WidgetId id : kAllWidgets) {
                 if (window(id)) window(id)->show(lines(id));
             }
         }

@@ -44,6 +44,7 @@ function setup() {
     ...OTHER_WIDGETS,
   };
   let pending = false;
+  let before = config;
   const engine: Engine = {
     async send(cmd, payload = {}): Promise<Reply> {
       sent.push({ cmd, payload });
@@ -56,8 +57,13 @@ function setup() {
       if (cmd === 'apply') {
         Object.assign(values, payload.values);
         pending = true;
+        before = config;
+        config = (payload.config as Config | undefined) ?? config;
       }
-      if (cmd === 'undo') pending = false;
+      if (cmd === 'undo') {
+        pending = false;
+        config = before;
+      }
       return { ok: true };
     },
   };
@@ -90,5 +96,7 @@ test('undo after a look also brings the widgets back', async () => {
   await user.click(screen.getByRole('button', { name: 'Night minimal' }));
   await user.click(screen.getByRole('button', { name: 'Apply to Windows' }));
   await user.click(await screen.findByRole('button', { name: 'Undo' }));
-  await waitFor(() => expect(s.current().clock.enabled).toBe(false));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+  await waitFor(() => expect(screen.queryByTestId('preview-clock')).toBeNull());
+  expect(s.current().clock.enabled).toBe(false);
 });

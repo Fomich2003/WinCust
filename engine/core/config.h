@@ -1,12 +1,15 @@
 #pragma once
 #include <filesystem>
+#include <iterator>
 #include <nlohmann/json.hpp>
 #include <string>
 
 namespace wincust {
 
 enum class WidgetId { Clock, System, Network, Disk, Battery, Music };
-inline constexpr size_t kWidgetCount = 6;
+inline constexpr WidgetId kAllWidgets[] = {WidgetId::Clock, WidgetId::System,  WidgetId::Network,
+                                           WidgetId::Disk,  WidgetId::Battery, WidgetId::Music};
+inline constexpr size_t kWidgetCount = std::size(kAllWidgets);
 
 struct WidgetPlace {
     bool enabled = false;

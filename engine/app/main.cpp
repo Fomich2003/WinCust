@@ -70,7 +70,7 @@ void addTrayIcon() {
     icon.uID = kTrayId;
     icon.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     icon.uCallbackMessage = kMsgTray;
-    icon.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    icon.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
     wcscpy_s(icon.szTip, L"WinCust");
     Shell_NotifyIconW(NIM_ADD, &icon);
 }
@@ -89,7 +89,15 @@ void openWindow() {
     ShellExecuteW(nullptr, L"open", exe.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
+bool ukrainian() {
+    std::lock_guard lock(g.mutex);
+    const std::string& language = g.service->config().language;
+    if (!language.empty()) return language == "uk";
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_UKRAINIAN;
+}
+
 void restoreFromTray() {
+    const bool uk = ukrainian();
     ApplyService::RestoreReport report;
     {
         std::lock_guard lock(g.mutex);
@@ -97,7 +105,8 @@ void restoreFromTray() {
     }
     if (report.done || report.changedOutside.empty()) return;
     const int answer = MessageBoxW(g.window,
-                                   L"Some settings were changed outside WinCust. Overwrite them with the original values?",
+                                   uk ? L"Деякі налаштування змінено поза WinCust. Повернути й їх до початкових значень?"
+                                      : L"Some settings were changed outside WinCust. Overwrite them with the original values?",
                                    L"WinCust", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
     if (answer != IDYES) return;
     std::lock_guard lock(g.mutex);
@@ -105,12 +114,13 @@ void restoreFromTray() {
 }
 
 void showMenu() {
+    const bool uk = ukrainian();
     const HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, MF_STRING, kMenuOpen, L"Open WinCust");
-    AppendMenuW(menu, MF_STRING, kMenuUndo, L"Undo last change");
-    AppendMenuW(menu, MF_STRING, kMenuRestore, L"Return everything");
+    AppendMenuW(menu, MF_STRING, kMenuOpen, uk ? L"Відкрити WinCust" : L"Open WinCust");
+    AppendMenuW(menu, MF_STRING, kMenuUndo, uk ? L"Скасувати останню зміну" : L"Undo last change");
+    AppendMenuW(menu, MF_STRING, kMenuRestore, uk ? L"Повернути все" : L"Return everything");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kMenuExit, L"Exit");
+    AppendMenuW(menu, MF_STRING, kMenuExit, uk ? L"Вийти" : L"Exit");
     {
         std::lock_guard lock(g.mutex);
         EnableMenuItem(menu, kMenuUndo, g.service->needsTick() ? MF_ENABLED : MF_GRAYED);
@@ -323,7 +333,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return service.restoreOriginal(false).done ? 0 : 1;
     }
 
-    const std::wstring mutexName = L"Local\\WinCustEngine-" + currentUserSid();
+    const std::wstring mutexName = L"Global\\WinCustEngine-" + currentUserSid();
     const HANDLE single = CreateMutexW(nullptr, TRUE, mutexName.c_str());
     if (!single || GetLastError() == ERROR_ALREADY_EXISTS) return 0;
     return runEngine(instance, {RegistryRoot(L"", std::make_shared<WindowsSettings>()), dir, pipe, 15000});

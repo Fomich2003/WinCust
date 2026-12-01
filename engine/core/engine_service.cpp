@@ -27,13 +27,15 @@ EngineService::EngineService(RegistryRoot root, std::filesystem::path dir, Hooks
       hooks_(std::move(hooks)),
       configPath_(dir / L"config.json"),
       apply_(std::move(root), dir, [this] { hooks_.settingsChanged(); }),
-      profilePath_(dir / L"profile.json") {}
+      profilePath_(dir / L"profile.json"),
+      widgetsBeforePath_(dir / L"widgets-before.json") {}
 
 void EngineService::start() {
     rollbackProblem_ = !apply_.recover();
     if (rollbackProblem_ && apply_.hasPending()) deadline_ = hooks_.nowMs() + kRetryMs;
     config_ = Config::load(configPath_);
     profile_ = ProfileState::load(profilePath_);
+    if (!apply_.hasPending()) restoreWidgets();
 }
 
 void EngineService::tick() {
@@ -47,7 +49,20 @@ bool EngineService::rollBack() {
     rollbackProblem_ = !apply_.recover();
     if (rollbackProblem_) return false;
     deadline_ = 0;
+    restoreWidgets();
     return true;
+}
+
+// Widgets go back together with the settings, but stay where the user dragged them meanwhile.
+void EngineService::restoreWidgets() {
+    std::error_code ec;
+    if (!std::filesystem::exists(widgetsBeforePath_, ec)) return;
+    Config before = Config::load(widgetsBeforePath_);
+    for (const WidgetId id : kAllWidgets) {
+        const WidgetPlace now = config_.place(id);
+        before.move(id, now.x, now.y);
+    }
+    if (setConfig(before)) std::filesystem::remove(widgetsBeforePath_, ec);
 }
 
 bool EngineService::setProfile(ProfileState state) {
@@ -68,6 +83,7 @@ ApplyService::RestoreReport EngineService::restoreAll(bool overwriteOutside) {
     if (!apply_.hasPending()) {
         deadline_ = 0;
         nextProfile_.reset();
+        restoreWidgets();
     }
     if (report.done && profile_.active != kStandardProfile) setProfile({});
     return report;
@@ -179,13 +195,24 @@ EngineService::Reply EngineService::apply(const json& message) {
         wanted[id] = static_cast<DWORD>(value.get<uint64_t>());
     }
 
+    const auto config = message.find("config");
+    if (config != message.end() && !config->is_object()) return fail("badMessage");
+    if (apply_.hasPending()) return fail("pending");
+
     nextProfile_.reset();
+    std::error_code ec;
+    if (config != message.end() && !config_.save(widgetsBeforePath_)) return fail("storage");
     const auto result = apply_.apply(wanted);
     if (!result.ok) {
+        std::filesystem::remove(widgetsBeforePath_, ec);
         json reply = fail(result.error.c_str());
         reply["failedId"] = result.failedId;
         if (apply_.hasPending() && deadline_ == 0) deadline_ = hooks_.nowMs() + kRetryMs;
         return reply;
+    }
+    if (config != message.end() && !setConfig(Config::fromJson(*config))) {
+        rollBack();
+        return fail("storage");
     }
     deadline_ = hooks_.nowMs() + hooks_.countdownMs;
     return {{"ok", true}, {"secondsLeft", secondsLeft()}};
@@ -197,6 +224,8 @@ EngineService::Reply EngineService::keep() {
     // standard then has nothing left to do, which is harmless.
     const auto next = std::exchange(nextProfile_, std::nullopt);
     if (next && !setProfile(*next)) return fail("storage");
+    std::error_code ec;
+    std::filesystem::remove(widgetsBeforePath_, ec);
     if (!apply_.keep()) return fail("storage");
     deadline_ = 0;
     return {{"ok", true}};

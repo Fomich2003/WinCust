@@ -107,6 +107,57 @@ TEST_CASE("a valid apply waits 15 seconds and then rolls back by itself") {
     CHECK_FALSE(f.service.needsTick());
 }
 
+TEST_CASE("widgets applied together with settings go back together, at their new places") {
+    Fixture f;
+    f.send(R"({"id":1,"cmd":"setConfig","config":{"language":"uk"}})");
+    REQUIRE(f.send(R"({"id":2,"cmd":"apply","values":{"theme.apps":0},"config":{"language":"uk","clock":{"enabled":true,"x":5,"y":6}}})")
+                .at("ok") == true);
+    CHECK(f.service.config().clock.enabled);
+    Config moved = f.service.config();
+    moved.move(WidgetId::Clock, 700, 300);
+    f.service.setConfig(moved);
+
+    f.now += 15000;
+    f.service.tick();
+    CHECK_FALSE(f.service.config().clock.enabled);
+    CHECK(f.service.config().clock.x == 700);
+    CHECK(f.service.config().language == "uk");
+    CHECK_FALSE(std::filesystem::exists(f.env.dir / "widgets-before.json"));
+}
+
+TEST_CASE("kept widgets stay, also after a restart") {
+    Fixture f;
+    f.send(R"({"id":1,"cmd":"apply","values":{"theme.apps":0},"config":{"clock":{"enabled":true}}})");
+    REQUIRE(f.send(R"({"id":2,"cmd":"keep"})").at("ok") == true);
+    EngineService next(f.env.root(), f.env.dir, f.hooks());
+    next.start();
+    CHECK(next.config().clock.enabled);
+}
+
+TEST_CASE("after a crash the widgets of an unconfirmed apply go back too") {
+    Fixture f;
+    f.send(R"({"id":1,"cmd":"apply","values":{"theme.apps":0},"config":{"clock":{"enabled":true}}})");
+    EngineService next(f.env.root(), f.env.dir, f.hooks());
+    next.start();
+    CHECK_FALSE(next.config().clock.enabled);
+}
+
+TEST_CASE("return everything during the countdown also takes the new widgets back") {
+    Fixture f;
+    f.send(R"({"id":1,"cmd":"apply","values":{"theme.apps":0},"config":{"clock":{"enabled":true}}})");
+    REQUIRE(f.send(R"({"id":2,"cmd":"restoreAll"})").at("ok") == true);
+    CHECK_FALSE(f.service.config().clock.enabled);
+    CHECK_FALSE(std::filesystem::exists(f.env.dir / "widgets-before.json"));
+}
+
+TEST_CASE("a refused apply leaves the widgets alone") {
+    Fixture f;
+    CHECK(f.send(R"({"id":1,"cmd":"apply","values":{"nope":0},"config":{"clock":{"enabled":true}}})").at("ok") == false);
+    CHECK(f.send(R"({"id":1,"cmd":"apply","values":{"theme.apps":0},"config":7})").at("ok") == false);
+    CHECK_FALSE(f.service.config().clock.enabled);
+    CHECK_FALSE(std::filesystem::exists(f.env.dir / "widgets-before.json"));
+}
+
 TEST_CASE("keep stops the countdown for good") {
     Fixture f;
     f.send(R"({"id":1,"cmd":"apply","values":{"theme.apps":0}})");

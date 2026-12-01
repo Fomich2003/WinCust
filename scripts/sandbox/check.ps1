@@ -1,19 +1,20 @@
-# Runs inside Windows Sandbox only. Applies every setting with the real engine, rolls back, and compares
-# the registry before and after. Results go to the mapped results folder.
+# Runs only on a disposable Windows: Windows Sandbox or a hosted GitHub runner. Applies every setting with
+# the real engine, rolls back, and compares the registry before and after.
+param([string]$App = 'C:\WinCust', [string]$Results = 'C:\Results')
 $ErrorActionPreference = 'Stop'
-if ($env:USERNAME -ne 'WDAGUtilityAccount') {
-    Write-Error 'This check changes settings and runs only inside Windows Sandbox.'
+$sandbox = $env:USERNAME -eq 'WDAGUtilityAccount'
+$hosted = $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'
+if (-not ($sandbox -or $hosted)) {
+    Write-Error 'This check changes settings and runs only on a disposable Windows.'
     exit 2
 }
 
-$app = 'C:\WinCust'
-$results = 'C:\Results'
 $log = Join-Path $results 'check.txt'
 Set-Content -Path $log -Value "WinCust check $(Get-Date -Format s)" -Encoding UTF8
 function Write-Log([string]$text) { Add-Content -Path $log -Value $text -Encoding UTF8; Write-Host $text }
 $script:failed = 0
 function Assert-That([bool]$condition, [string]$name) {
-    if ($condition) { Write-Log "PASS  $name" } else { $script:failed++; Write-Log "FAIL  $name" }
+    if ($condition) { Write-Log "PASS  $name" } else { $script:failed++; Write-Log "FAIL  $name"; if ($hosted) { Write-Host "::error::$name" } }
 }
 
 $cv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
@@ -171,6 +172,36 @@ try {
 } catch {
     $script:failed++
     Write-Log "ERROR $($_.Exception.Message)"
+    if ($hosted) { Write-Host "::error::$($_.Exception.Message) line $($_.InvocationInfo.ScriptLineNumber)" }
+}
+# The window: it must open, load its page and reach the engine (the first screen needs the engine's answer).
+if ($hosted) {
+    try {
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+        Remove-Item "$env:LOCALAPPDATA\WinCust\config.json" -ErrorAction SilentlyContinue
+        Stop-Process -Name WinCustEngine -Force -ErrorAction SilentlyContinue
+        $window = Start-Process "$app\WinCust.exe" -PassThru
+        $found = $false
+        foreach ($i in 1..45) {
+            Start-Sleep -Seconds 1
+            $byPid = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $window.Id)
+            $top = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $byPid)
+            if (-not $top) { continue }
+            $names = $top.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }
+            if ($names -match 'Step 1 of 3') { $found = $true; break }
+        }
+        Assert-That (-not $window.HasExited) 'the window stays open'
+        Assert-That $found 'the window shows the first step of the wizard'
+        if (-not $found) { Write-Host "::warning::window texts: $(($names | Where-Object { $_ } | Select-Object -First 12) -join ' | ')" }
+        Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue
+    } catch {
+        $script:failed++
+        Write-Host "::error::window check: $($_.Exception.Message)"
+    }
 }
 Write-Log "finished, failures: $script:failed"
+if ($hosted) {
+    Write-Host "::notice::$((Get-Content $log | Where-Object { $_ -match '^(engine with|not available|finished)' }) -join '; '), passed: $(@(Get-Content $log | Where-Object { $_ -match '^PASS' }).Count)"
+    exit $script:failed
+}
 Start-Process "$app\WinCust.exe"
