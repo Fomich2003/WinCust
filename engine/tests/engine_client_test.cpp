@@ -68,6 +68,9 @@ TEST_CASE("a server that is not our engine gets nothing") {
     EngineClient client(std::move(o));
     CHECK_FALSE(client.request("a").has_value());
     CHECK(calls == 0);
+    // The window can tell the user which other copy holds the pipe.
+    CHECK(client.problem() == EngineClient::Problem::OtherCopy);
+    CHECK(client.otherPid() == GetCurrentProcessId());
 }
 
 TEST_CASE("a pipe owned by someone else gets nothing") {
@@ -116,6 +119,7 @@ TEST_CASE("a missing engine is started") {
 TEST_CASE("when the engine cannot be started the request fails") {
     EngineClient client(options(clientPipeName()));
     CHECK_FALSE(client.request("a").has_value());
+    CHECK(client.problem() == EngineClient::Problem::NoEngine);
 }
 
 TEST_CASE("after an engine restart the next request works again") {

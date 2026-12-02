@@ -114,6 +114,30 @@ std::wstring toWide(const std::string& text) {
 }
 
 // Talks to the engine on its own thread, so the window never waits.
+std::wstring processPath(DWORD pid) {
+    const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return {};
+    std::wstring path(32768, L'\0');
+    DWORD size = static_cast<DWORD>(path.size());
+    const BOOL ok = QueryFullProcessImageNameW(process, 0, path.data(), &size);
+    CloseHandle(process);
+    path.resize(ok ? size : 0);
+    return path;
+}
+
+// The page hears why there is no reply right away, instead of waiting for its own timeout.
+// otherCopy: another WinCust (often one started from a different folder) holds the engine pipe.
+std::optional<std::string> failure(const std::string& line, const wincust::EngineClient& client) {
+    const auto message = nlohmann::json::parse(line, nullptr, false);
+    if (!message.is_object() || !message.contains("id")) return std::nullopt;
+    nlohmann::json reply = {{"id", message.at("id")}, {"ok", false}, {"error", "engine"}};
+    if (client.problem() == wincust::EngineClient::Problem::OtherCopy) {
+        reply["error"] = "otherCopy";
+        reply["path"] = toUtf8(processPath(client.otherPid()));
+    }
+    return reply.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+}
+
 class Worker {
 public:
     explicit Worker(HWND window) : window_(window), thread_([this] { run(); }) {}
@@ -149,6 +173,7 @@ private:
                 queue_.pop_front();
             }
             auto reply = client.request(line);
+            if (!reply) reply = failure(line, client);
             if (!reply) continue;
             auto text = std::make_unique<std::wstring>(toWide(*reply));
             if (PostMessageW(window_, kMsgReply, 0, reinterpret_cast<LPARAM>(text.get()))) text.release();

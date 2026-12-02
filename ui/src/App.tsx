@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Config, Engine, EngineState } from './engine';
+import type { Config, Engine, EngineState, Reply } from './engine';
 import { changedValues, currentValue, type Draft, type Language, pickLanguage, type TextKey, translator } from './model';
 import { LOOKS, type Look } from './looks';
 import { Pc } from './pages/Pc';
@@ -49,6 +49,8 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const [widgetDraft, setWidgetDraft] = useState<WidgetSettings | null>(null);
   const [tab, setTab] = useState<Tab>('taskbar');
   const [offline, setOffline] = useState(false);
+  // Folder of another running WinCust whose engine this window may not use, or null.
+  const [otherCopy, setOtherCopy] = useState<string | null>(null);
   const [applyFailed, setApplyFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [desktop, setDesktop] = useState<number | null>(null);
@@ -58,9 +60,15 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const language = pickLanguage(config?.language ?? '', systemLanguage);
   const t = translator(language);
 
+  const noteOtherCopy = (reply: Reply) => {
+    const path = typeof reply.path === 'string' ? reply.path : '';
+    setOtherCopy(reply.error === 'otherCopy' ? path.replace(/[\\/][^\\/]*$/, '') || '?' : null);
+  };
+
   const refresh = useCallback(async () => {
     try {
       const reply = await engine.send('getState');
+      noteOtherCopy(reply);
       if (!reply.ok) throw new Error(reply.error);
       setState(reply as unknown as EngineState);
       setOffline(false);
@@ -72,6 +80,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const load = useCallback(async () => {
     try {
       const reply = await engine.send('getConfig');
+      noteOtherCopy(reply);
       if (!reply.ok) throw new Error(reply.error);
       setConfig(reply.config as Config);
       await refresh();
@@ -199,8 +208,20 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     });
   };
 
-  if (offline) return <p role="alert" className="notice">{t('engineError')}</p>;
-  if (!state || !config) return null;
+  if (offline) {
+    return (
+      <p role="alert" className="notice">
+        {otherCopy ? t('otherCopy', { folder: otherCopy }) : t('engineError')}
+      </p>
+    );
+  }
+  if (!state || !config) {
+    return (
+      <p role="status" className="notice">
+        {t('starting')}
+      </p>
+    );
+  }
 
   if (!config.wizardDone) {
     return (

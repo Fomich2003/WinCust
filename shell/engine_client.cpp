@@ -51,14 +51,22 @@ bool EngineClient::connect() {
                             SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
         if (pipe_ != INVALID_HANDLE_VALUE) break;
         if (GetLastError() == ERROR_FILE_NOT_FOUND && !started) {
-            if (!options_.startEngine()) return false;
+            if (!options_.startEngine()) {
+                problem_ = Problem::NoEngine;
+                return false;
+            }
             started = true;
         }
-        if (GetTickCount64() >= deadline) return false;
+        if (GetTickCount64() >= deadline) {
+            problem_ = Problem::NoEngine;
+            return false;
+        }
         Sleep(50);
     }
     ULONG pid = 0;
     if (!ownedByCurrentUser(pipe_) || !GetNamedPipeServerProcessId(pipe_, &pid) || !options_.trusted(pid)) {
+        problem_ = Problem::OtherCopy;
+        otherPid_ = pid;
         close();
         return false;
     }
@@ -67,17 +75,22 @@ bool EngineClient::connect() {
 
 std::optional<std::string> EngineClient::request(const std::string& line) {
     if (line.size() >= kMaxMessageBytes || line.find_first_of("\r\n") != std::string::npos) return std::nullopt;
+    problem_ = Problem::None;
     if (!connect()) return std::nullopt;
 
     const std::string message = line + "\n";
     DWORD written = 0;
     if (!WriteFile(pipe_, message.data(), static_cast<DWORD>(message.size()), &written, nullptr) ||
         written != message.size()) {
+        problem_ = Problem::Lost;
         close();
         return std::nullopt;
     }
     auto reply = readLine();
-    if (!reply) close();
+    if (!reply) {
+        problem_ = Problem::Lost;
+        close();
+    }
     return reply;
 }
 

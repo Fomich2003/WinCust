@@ -26,6 +26,12 @@ public:
     // A request is never sent twice: after a lost reply nobody knows whether it was carried out.
     std::optional<std::string> request(const std::string& line);
 
+    // Why the last request got no reply.
+    enum class Problem { None, NoEngine, OtherCopy, Lost };
+    Problem problem() const { return problem_; }
+    // With OtherCopy: the process that holds the pipe, e.g. a WinCust started from another folder.
+    DWORD otherPid() const { return otherPid_; }
+
 private:
     bool connect();
     void close();
@@ -34,6 +40,8 @@ private:
     Options options_;
     HANDLE pipe_ = INVALID_HANDLE_VALUE;
     std::string buffer_;
+    Problem problem_ = Problem::None;
+    DWORD otherPid_ = 0;
 };
 
 }  // namespace wincust

@@ -260,5 +260,7 @@
   "restorePointCancelled": "Abgebrochen. Nichts wurde geändert.",
   "restoreOfferText": "Das ist deine erste Änderung. Zuerst einen Windows-Wiederherstellungspunkt erstellen?",
   "restoreOfferCreate": "Zuerst Punkt erstellen",
-  "restoreOfferSkip": "Ohne fortfahren"
+  "restoreOfferSkip": "Ohne fortfahren",
+  "starting": "WinCust wird gestartet…",
+  "otherCopy": "Ein anderes WinCust läuft bereits aus {folder}. Klicke mit der rechten Maustaste auf das WinCust-Symbol neben der Uhr, wähle Beenden (Exit) und öffne WinCust erneut."
 }

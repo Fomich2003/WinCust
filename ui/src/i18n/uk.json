@@ -260,5 +260,7 @@
   "restorePointCancelled": "Скасовано. Нічого не змінено.",
   "restoreOfferText": "Це твоя перша зміна. Спочатку створити точку відновлення Windows?",
   "restoreOfferCreate": "Спочатку створити точку",
-  "restoreOfferSkip": "Продовжити без неї"
+  "restoreOfferSkip": "Продовжити без неї",
+  "starting": "Запускаю WinCust…",
+  "otherCopy": "Вже працює інший WinCust з папки {folder}. Натисни правою кнопкою на значок WinCust біля годинника, вибери «Вийти» (Exit) і відкрий WinCust знову."
 }

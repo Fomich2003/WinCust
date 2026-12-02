@@ -260,5 +260,7 @@
   "restorePointCancelled": "Cancelled. Nothing was changed.",
   "restoreOfferText": "This is your first change. Create a Windows restore point first?",
   "restoreOfferCreate": "Create a restore point first",
-  "restoreOfferSkip": "Continue without it"
+  "restoreOfferSkip": "Continue without it",
+  "starting": "Starting WinCust…",
+  "otherCopy": "Another WinCust is already running from {folder}. Right-click the WinCust icon next to the clock, choose Exit, then open WinCust again."
 }

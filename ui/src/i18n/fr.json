@@ -260,5 +260,7 @@
   "restorePointCancelled": "Annulé. Rien n’a été modifié.",
   "restoreOfferText": "C’est ton premier changement. Créer d’abord un point de restauration Windows ?",
   "restoreOfferCreate": "Créer le point d’abord",
-  "restoreOfferSkip": "Continuer sans"
+  "restoreOfferSkip": "Continuer sans",
+  "starting": "Démarrage de WinCust…",
+  "otherCopy": "Un autre WinCust tourne déjà depuis {folder}. Fais un clic droit sur l’icône WinCust près de l’horloge, choisis Quitter (Exit), puis rouvre WinCust."
 }

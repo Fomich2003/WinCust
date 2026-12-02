@@ -50,3 +50,19 @@ test('an engine that answers only later still opens the window', async () => {
   s.link.up = true;
   await screen.findByRole('main');
 });
+
+test('the window says it is starting while the engine has not answered yet', async () => {
+  const engine: Engine = { send: () => new Promise<Reply>(() => {}) };
+  render(<App engine={engine} systemLanguage="en-US" pollMs={20} />);
+  expect(screen.getByRole('status').textContent).toBe('Starting WinCust…');
+});
+
+test('another running copy of WinCust is named with its folder and how to close it', async () => {
+  const engine: Engine = {
+    send: async () => ({ ok: false, error: 'otherCopy', path: 'C:\Old\WinCust\WinCustEngine.exe' }),
+  };
+  render(<App engine={engine} systemLanguage="en-US" pollMs={20} />);
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('C:\Old\WinCust');
+  expect(alert.textContent).toContain('Exit');
+});
