@@ -190,6 +190,7 @@ Config Config::fromJson(const json& root) {
     if (!parseDate(c.countdownDate)) c.countdownDate.clear();
     readLooks(root, c.myLooks);
     readBool(root, "musicOnline", c.musicOnline);
+    readBool(root, "restoreOffered", c.restoreOffered);
     const auto country = root.find("musicCountry");
     if (country != root.end() && country->is_string()) {
         const auto& known = musicCountries();
@@ -262,6 +263,7 @@ json Config::toJson() const {
     root["myLooks"] = std::move(looks);
     root["musicOnline"] = musicOnline;
     root["musicCountry"] = musicCountry;
+    root["restoreOffered"] = restoreOffered;
     return root;
 }
 

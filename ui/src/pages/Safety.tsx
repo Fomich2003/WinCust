@@ -1,16 +1,46 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Engine } from '../engine';
-import type { Translate } from '../model';
+import type { TextKey, Translate } from '../model';
 
 interface Props {
   engine: Engine;
+  pollMs: number;
   t: Translate;
   onChanged: () => Promise<void>;
 }
 
-export function Safety({ engine, t, onChanged }: Props) {
+const POINT_TEXT: Record<string, TextKey> = {
+  waiting: 'restorePointWaiting',
+  done: 'restorePointDone',
+  off: 'restorePointOff',
+  failed: 'restorePointFailed',
+  cancelled: 'restorePointCancelled',
+};
+
+export function Safety({ engine, pollMs, t, onChanged }: Props) {
   const [outside, setOutside] = useState<string[]>([]);
   const [message, setMessage] = useState('');
+  const [point, setPoint] = useState('idle');
+
+  const readPoint = useCallback(async () => {
+    const reply = await engine.send('getState').catch(() => null);
+    if (reply?.ok) setPoint((reply.restorePoint as string | undefined) ?? 'idle');
+  }, [engine]);
+
+  useEffect(() => void readPoint(), [readPoint]);
+
+  // The engine knows when Windows is done; ask only while it is working.
+  useEffect(() => {
+    if (point !== 'waiting') return;
+    const timer = setInterval(() => void readPoint(), Math.max(pollMs, 20));
+    return () => clearInterval(timer);
+  }, [point, pollMs, readPoint]);
+
+  const createPoint = async () => {
+    const reply = await engine.send('restorePoint').catch(() => null);
+    if (reply?.ok) setPoint('waiting');
+    else setPoint(reply?.error === 'busy' ? 'waiting' : 'failed');
+  };
 
   const restore = async (overwriteOutside: boolean) => {
     const reply = await engine
@@ -26,7 +56,27 @@ export function Safety({ engine, t, onChanged }: Props) {
   };
 
   return (
-    <section>
+    <section className="safety">
+      <h2>{t('guaranteesTitle')}</h2>
+      <ul className="guarantees">
+        <li>{t('guaranteeFiles')}</li>
+        <li>{t('guaranteeSystem')}</li>
+        <li>{t('guaranteeAccounts')}</li>
+        <li>{t('guaranteeRollback')}</li>
+      </ul>
+      <h2>{t('restorePointTitle')}</h2>
+      <p>{t('restorePointText')}</p>
+      <div className="row-buttons">
+        <button type="button" disabled={point === 'waiting'} onClick={() => void createPoint()}>
+          {t('restorePointCreate')}
+        </button>
+        {point === 'off' && (
+          <button type="button" onClick={() => void engine.send('openLink', { id: 'system-protection' })}>
+            {t('openProtection')}
+          </button>
+        )}
+      </div>
+      {POINT_TEXT[point] && <p role="status">{t(POINT_TEXT[point])}</p>}
       <h2>{t('restoreTitle')}</h2>
       <p>{t('restoreText')}</p>
       <button type="button" onClick={() => void restore(false)}>

@@ -243,5 +243,22 @@
   "ownPicture": "Ta propre image",
   "ownPictureText": "Si tu utilisais un diaporama ou Windows à la une, la restauration remet l’image affichée, pas le diaporama.",
   "choosePicture": "Choisir une image",
-  "badPicture": "Ce fichier n’est pas une image que WinCust peut utiliser (JPG, PNG ou BMP)."
+  "badPicture": "Ce fichier n’est pas une image que WinCust peut utiliser (JPG, PNG ou BMP).",
+  "guaranteesTitle": "Ce que WinCust ne touche jamais",
+  "guaranteeFiles": "Tes fichiers : rien n’est supprimé ni déplacé hors du dossier de WinCust",
+  "guaranteeSystem": "Pilotes, services, Defender, Windows Update, BIOS et démarrage sécurisé",
+  "guaranteeAccounts": "Les autres comptes d’utilisateur",
+  "guaranteeRollback": "Chaque changement peut être annulé pendant 15 secondes et rétabli plus tard",
+  "restorePointTitle": "Point de restauration Windows",
+  "restorePointText": "Un point de restauration permet à Windows de revenir aux réglages système et programmes d’aujourd’hui. Il ne touche pas aux fichiers personnels. Windows en crée au plus un par jour.",
+  "restorePointCreate": "Créer un point de restauration",
+  "restorePointWaiting": "En attente de Windows…",
+  "restorePointDone": "Point de restauration créé.",
+  "restorePointOff": "La protection du système est désactivée sur ce PC.",
+  "openProtection": "Ouvrir la protection du système",
+  "restorePointFailed": "Windows n’a pas pu créer de point de restauration.",
+  "restorePointCancelled": "Annulé. Rien n’a été modifié.",
+  "restoreOfferText": "C’est ton premier changement. Créer d’abord un point de restauration Windows ?",
+  "restoreOfferCreate": "Créer le point d’abord",
+  "restoreOfferSkip": "Continuer sans"
 }

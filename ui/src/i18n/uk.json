@@ -243,5 +243,22 @@
   "ownPicture": "Своя картинка",
   "ownPictureText": "Якщо в тебе було слайдшоу чи Windows Spotlight, відкат поверне показану картинку, а не слайдшоу.",
   "choosePicture": "Обрати картинку",
-  "badPicture": "Цей файл не підходить: потрібна картинка JPG, PNG або BMP."
+  "badPicture": "Цей файл не підходить: потрібна картинка JPG, PNG або BMP.",
+  "guaranteesTitle": "Чого WinCust ніколи не чіпає",
+  "guaranteeFiles": "Твої файли: нічого не видаляється й не переноситься поза власною папкою WinCust",
+  "guaranteeSystem": "Драйвери, служби, Захисник Windows, Windows Update, BIOS і Secure Boot",
+  "guaranteeAccounts": "Інші облікові записи",
+  "guaranteeRollback": "Кожна зміна має 15-секундний відкат, і її можна повернути пізніше",
+  "restorePointTitle": "Точка відновлення Windows",
+  "restorePointText": "Точка відновлення дає Windows змогу повернутися до сьогоднішніх системних налаштувань і програм. Особисті файли вона не чіпає. Windows робить щонайбільше одну на день.",
+  "restorePointCreate": "Створити точку відновлення",
+  "restorePointWaiting": "Чекаю на Windows…",
+  "restorePointDone": "Точку відновлення створено.",
+  "restorePointOff": "На цьому ПК вимкнено захист системи.",
+  "openProtection": "Відкрити захист системи",
+  "restorePointFailed": "Windows не змогла створити точку відновлення.",
+  "restorePointCancelled": "Скасовано. Нічого не змінено.",
+  "restoreOfferText": "Це твоя перша зміна. Спочатку створити точку відновлення Windows?",
+  "restoreOfferCreate": "Спочатку створити точку",
+  "restoreOfferSkip": "Продовжити без неї"
 }

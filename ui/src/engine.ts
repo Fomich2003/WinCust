@@ -12,6 +12,7 @@ export interface EngineState {
   pending: boolean;
   secondsLeft: number;
   rollbackProblem: boolean;
+  restorePoint?: string; // idle, waiting, done, off, failed, cancelled
 }
 
 export interface InstalledApp {
@@ -71,6 +72,7 @@ export interface Config {
   myLooks: SavedLook[];
   musicOnline: boolean;
   musicCountry: string;
+  restoreOffered: boolean; // the restore point was offered before the first change
   skins: Record<'clock' | 'system' | 'network' | 'disk' | 'battery' | 'music' | 'countdown' | 'calendar', number>;
 }
 

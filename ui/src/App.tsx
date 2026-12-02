@@ -10,6 +10,7 @@ import { Section } from './pages/Section';
 import { MyLooks } from './pages/MyLooks';
 import { atPlacesOf, type WidgetSettings, Widgets, widgetsFromLook, widgetsOf } from './pages/Widgets';
 import { Music } from './pages/Music';
+import { RestoreOffer } from './RestoreOffer';
 import { Wallpapers } from './pages/Wallpapers';
 import { Wizard } from './pages/Wizard';
 import { Preview } from './Preview';
@@ -51,6 +52,8 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const [applyFailed, setApplyFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [desktop, setDesktop] = useState<number | null>(null);
+  // The first change to Windows waits here while the restore point is offered.
+  const [offerFor, setOfferFor] = useState<(() => Promise<void>) | null>(null);
 
   const language = pickLanguage(config?.language ?? '', systemLanguage);
   const t = translator(language);
@@ -143,6 +146,20 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     if (wasPending.current && !pending) void load();
     wasPending.current = pending;
   }, [pending, load]);
+
+  // Before the very first change to Windows, offer a restore point once. Widgets alone change nothing in Windows.
+  const firstChange = (action: () => Promise<void>) => {
+    if (config && !config.restoreOffered) setOfferFor(() => action);
+    else void action();
+  };
+
+  const answerOffer = async (create: boolean) => {
+    const action = offerFor;
+    setOfferFor(null);
+    if (config) await saveConfig({ ...config, restoreOffered: true });
+    if (create) await engine.send('restorePoint').catch(() => setOffline(true));
+    else if (action) await action();
+  };
 
   const applyAll = async (changes: Draft) => {
     if (Object.keys(changes).length === 0) {
@@ -251,7 +268,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
             engine={engine}
             pending={pending}
             busy={busy}
-            onApply={async (profile) => void (await run('applyProfile', { profile }))}
+            onApply={async (profile) => firstChange(async () => void (await run('applyProfile', { profile })))}
             t={t}
           />
         )}
@@ -260,11 +277,14 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
         {tab === 'music' && <Music engine={engine} config={config} onConfig={setConfig} t={t} />}
         {tab === 'pc' && <Pc engine={engine} t={t} />}
         {tab === 'preferences' && <Preferences engine={engine} language={language} onConfig={setConfig} t={t} />}
-        {tab === 'safety' && <Safety engine={engine} t={t} onChanged={refresh} />}
+        {tab === 'safety' && <Safety engine={engine} pollMs={pollMs} t={t} onChanged={refresh} />}
       </div>
 
       <Preview get={get} widgets={widgets} tab={tab} desktop={desktop} t={t} />
 
+      {offerFor && (
+        <RestoreOffer onCreate={() => void answerOffer(true)} onSkip={() => void answerOffer(false)} t={t} />
+      )}
       <footer>
         {pending ? (
           <>
@@ -281,7 +301,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
               type="button"
               className="primary"
               disabled={busy || count === 0}
-              onClick={() => void applyAll(changes)}
+              onClick={() => (count > 0 && Object.keys(changes).length > 0 ? firstChange(() => applyAll(changes)) : void applyAll(changes))}
             >
               {t('apply')}
             </button>

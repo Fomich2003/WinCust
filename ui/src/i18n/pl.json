@@ -243,5 +243,22 @@
   "ownPicture": "Własny obraz",
   "ownPictureText": "Jeśli używałeś pokazu slajdów lub Windows Spotlight, przywracanie przywróci wyświetlany obraz, a nie pokaz slajdów.",
   "choosePicture": "Wybierz obraz",
-  "badPicture": "Ten plik nie jest obrazem, którego WinCust może użyć (JPG, PNG lub BMP)."
+  "badPicture": "Ten plik nie jest obrazem, którego WinCust może użyć (JPG, PNG lub BMP).",
+  "guaranteesTitle": "Czego WinCust nigdy nie dotyka",
+  "guaranteeFiles": "Twoich plików: nic nie jest usuwane ani przenoszone poza własny folder WinCust",
+  "guaranteeSystem": "Sterowników, usług, Defendera, Windows Update, BIOS-u i Secure Boot",
+  "guaranteeAccounts": "Innych kont użytkowników",
+  "guaranteeRollback": "Każdą zmianę można cofnąć w ciągu 15 sekund lub przywrócić później",
+  "restorePointTitle": "Punkt przywracania Windows",
+  "restorePointText": "Punkt przywracania pozwala Windows wrócić do dzisiejszych ustawień systemu i programów. Nie dotyka plików osobistych. Windows tworzy najwyżej jeden dziennie.",
+  "restorePointCreate": "Utwórz punkt przywracania",
+  "restorePointWaiting": "Czekam na Windows…",
+  "restorePointDone": "Punkt przywracania utworzony.",
+  "restorePointOff": "Ochrona systemu jest wyłączona na tym komputerze.",
+  "openProtection": "Otwórz ochronę systemu",
+  "restorePointFailed": "Windows nie mógł utworzyć punktu przywracania.",
+  "restorePointCancelled": "Anulowano. Nic nie zmieniono.",
+  "restoreOfferText": "To Twoja pierwsza zmiana. Najpierw utworzyć punkt przywracania Windows?",
+  "restoreOfferCreate": "Najpierw utwórz punkt",
+  "restoreOfferSkip": "Kontynuuj bez niego"
 }

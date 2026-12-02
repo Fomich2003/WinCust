@@ -83,6 +83,7 @@ struct Config {
     std::vector<SavedLook> myLooks;
     bool musicOnline = false;  // the Music tab may go online
     std::string musicCountry = "ua";
+    bool restoreOffered = false;  // the restore point was offered before the first change
 
     bool operator==(const Config&) const = default;
 

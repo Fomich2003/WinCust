@@ -14,6 +14,7 @@ export const OTHER_WIDGETS = {
   myLooks: [],
   musicOnline: false,
   musicCountry: 'ua',
+  restoreOffered: true,
   skins: { clock: 0, system: 0, network: 0, disk: 0, battery: 0, music: 0, countdown: 0, calendar: 0 },
 };
 

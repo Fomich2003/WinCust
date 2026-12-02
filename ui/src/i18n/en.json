@@ -243,5 +243,22 @@
   "ownPicture": "Your own picture",
   "ownPictureText": "If you used a slideshow or Spotlight, Rollback brings back the picture that was shown, not the slideshow.",
   "choosePicture": "Choose a picture",
-  "badPicture": "This file is not a picture WinCust can use (JPG, PNG or BMP)."
+  "badPicture": "This file is not a picture WinCust can use (JPG, PNG or BMP).",
+  "guaranteesTitle": "What WinCust never touches",
+  "guaranteeFiles": "Your files: nothing is deleted or moved outside WinCust's own folder",
+  "guaranteeSystem": "Drivers, services, Defender, Windows Update, BIOS and Secure Boot",
+  "guaranteeAccounts": "Other user accounts",
+  "guaranteeRollback": "Every change has a 15-second rollback and can be returned later",
+  "restorePointTitle": "Windows restore point",
+  "restorePointText": "A restore point lets Windows go back to today's system settings and programs. It does not touch personal files. Windows makes at most one a day.",
+  "restorePointCreate": "Create a restore point",
+  "restorePointWaiting": "Waiting for Windows…",
+  "restorePointDone": "Restore point created.",
+  "restorePointOff": "System Protection is off on this PC.",
+  "openProtection": "Open System Protection",
+  "restorePointFailed": "Windows could not create a restore point.",
+  "restorePointCancelled": "Cancelled. Nothing was changed.",
+  "restoreOfferText": "This is your first change. Create a Windows restore point first?",
+  "restoreOfferCreate": "Create a restore point first",
+  "restoreOfferSkip": "Continue without it"
 }

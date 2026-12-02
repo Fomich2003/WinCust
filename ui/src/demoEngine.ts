@@ -36,6 +36,7 @@ export function createDemoEngine(): Engine {
     myLooks: [],
     musicOnline: false,
     musicCountry: 'ua',
+    restoreOffered: false,
     skins: { clock: 0, system: 0, network: 0, disk: 0, battery: 0, music: 0, countdown: 0, calendar: 0 },
   };
   const rollBack = () => {
@@ -56,6 +57,7 @@ export function createDemoEngine(): Engine {
             pending: before !== null,
             secondsLeft: before ? Math.ceil((deadline - Date.now()) / 1000) : 0,
             rollbackProblem: false,
+            restorePoint: 'idle',
           };
         case 'getConfig':
           return { ok: true, config, autostart: false };
@@ -84,6 +86,8 @@ export function createDemoEngine(): Engine {
           };
         case 'accounts':
           return { ok: true, accounts: [{ name: 'Demo', current: true }, { name: 'Guest', current: false }] };
+        case 'restorePoint':
+          return { ok: true };
         case 'desktopPreview':
           return { ok: false, error: 'noPicture' };
         case 'pickWallpaper':

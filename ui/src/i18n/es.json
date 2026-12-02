@@ -243,5 +243,22 @@
   "ownPicture": "Tu propia imagen",
   "ownPictureText": "Si usabas una presentación o Contenido destacado de Windows, Restaurar devuelve la imagen que se mostraba, no la presentación.",
   "choosePicture": "Elegir una imagen",
-  "badPicture": "Este archivo no es una imagen que WinCust pueda usar (JPG, PNG o BMP)."
+  "badPicture": "Este archivo no es una imagen que WinCust pueda usar (JPG, PNG o BMP).",
+  "guaranteesTitle": "Lo que WinCust nunca toca",
+  "guaranteeFiles": "Tus archivos: no se borra ni se mueve nada fuera de la carpeta propia de WinCust",
+  "guaranteeSystem": "Controladores, servicios, Defender, Windows Update, BIOS y arranque seguro",
+  "guaranteeAccounts": "Otras cuentas de usuario",
+  "guaranteeRollback": "Cada cambio tiene 15 segundos para revertirse y se puede devolver más tarde",
+  "restorePointTitle": "Punto de restauración de Windows",
+  "restorePointText": "Un punto de restauración permite a Windows volver a los ajustes del sistema y programas de hoy. No toca los archivos personales. Windows crea como mucho uno al día.",
+  "restorePointCreate": "Crear un punto de restauración",
+  "restorePointWaiting": "Esperando a Windows…",
+  "restorePointDone": "Punto de restauración creado.",
+  "restorePointOff": "La protección del sistema está desactivada en este PC.",
+  "openProtection": "Abrir Protección del sistema",
+  "restorePointFailed": "Windows no pudo crear un punto de restauración.",
+  "restorePointCancelled": "Cancelado. No se cambió nada.",
+  "restoreOfferText": "Es tu primer cambio. ¿Crear antes un punto de restauración de Windows?",
+  "restoreOfferCreate": "Crear el punto primero",
+  "restoreOfferSkip": "Continuar sin él"
 }

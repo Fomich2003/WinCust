@@ -353,11 +353,13 @@ TEST_CASE("every window language and the music choices are kept, unknown ones ar
         c.language = language;
         c.musicOnline = true;
         c.musicCountry = "pl";
+        c.restoreOffered = true;
         REQUIRE(c.save(env.dir / "config.json"));
         CHECK(Config::load(env.dir / "config.json") == c);
     }
-    REQUIRE(writeFileAtomic(env.dir / "config.json", R"({"musicOnline":"yes","musicCountry":"../zz"})"));
+    REQUIRE(writeFileAtomic(env.dir / "config.json", R"({"musicOnline":"yes","musicCountry":"../zz","restoreOffered":1})"));
     const Config c = Config::load(env.dir / "config.json");
     CHECK_FALSE(c.musicOnline);
     CHECK(c.musicCountry == "ua");
+    CHECK_FALSE(c.restoreOffered);
 }

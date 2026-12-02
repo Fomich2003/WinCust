@@ -243,5 +243,22 @@
   "ownPicture": "Eigenes Bild",
   "ownPictureText": "Hast du eine Diashow oder Windows-Blickpunkt genutzt, bringt das Zurücksetzen das angezeigte Bild zurück, nicht die Diashow.",
   "choosePicture": "Bild auswählen",
-  "badPicture": "Diese Datei ist kein Bild, das WinCust verwenden kann (JPG, PNG oder BMP)."
+  "badPicture": "Diese Datei ist kein Bild, das WinCust verwenden kann (JPG, PNG oder BMP).",
+  "guaranteesTitle": "Was WinCust nie anfasst",
+  "guaranteeFiles": "Deine Dateien: Außerhalb des eigenen WinCust-Ordners wird nichts gelöscht oder verschoben",
+  "guaranteeSystem": "Treiber, Dienste, Defender, Windows Update, BIOS und Secure Boot",
+  "guaranteeAccounts": "Andere Benutzerkonten",
+  "guaranteeRollback": "Jede Änderung hat 15 Sekunden zum Zurücksetzen und lässt sich später zurückholen",
+  "restorePointTitle": "Windows-Wiederherstellungspunkt",
+  "restorePointText": "Ein Wiederherstellungspunkt bringt Windows zu den heutigen Systemeinstellungen und Programmen zurück. Persönliche Dateien bleiben unberührt. Windows erstellt höchstens einen pro Tag.",
+  "restorePointCreate": "Wiederherstellungspunkt erstellen",
+  "restorePointWaiting": "Warte auf Windows…",
+  "restorePointDone": "Wiederherstellungspunkt erstellt.",
+  "restorePointOff": "Der Computerschutz ist auf diesem PC ausgeschaltet.",
+  "openProtection": "Computerschutz öffnen",
+  "restorePointFailed": "Windows konnte keinen Wiederherstellungspunkt erstellen.",
+  "restorePointCancelled": "Abgebrochen. Nichts wurde geändert.",
+  "restoreOfferText": "Das ist deine erste Änderung. Zuerst einen Windows-Wiederherstellungspunkt erstellen?",
+  "restoreOfferCreate": "Zuerst Punkt erstellen",
+  "restoreOfferSkip": "Ohne fortfahren"
 }
