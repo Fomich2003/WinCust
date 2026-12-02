@@ -40,6 +40,11 @@ public:
         std::function<std::optional<std::wstring>(const std::wstring&)> prepareWallpaper =
             [](const std::wstring&) -> std::optional<std::wstring> { return std::nullopt; };
         std::function<nlohmann::json()> desktopPreview = [] { return nlohmann::json{{"ok", false}}; };
+        // Starts WinCust elevated to make a Windows restore point; false when it could not be started.
+        // window: the open WinCust window, which owns the UAC prompt (0 when unknown).
+        std::function<bool(uint64_t window)> startRestorePoint = [](uint64_t) { return false; };
+        // idle, waiting, done, off, failed or cancelled.
+        std::function<std::string()> restorePointState = [] { return std::string("idle"); };
         std::function<bool()> restartToFirmware = [] { return false; };
         std::function<uint64_t()> nowMs;
         uint64_t countdownMs = 15000;

@@ -108,6 +108,13 @@ bool openLink(const std::string& linkId) {
     for (const auto& [id, target] : kLinks) {
         if (linkId == id) return launchAsync({L"open", target, L""});
     }
+    if (linkId == "system-protection") {
+        // Full path: a copy of this tool next to WinCust must never be the one that runs.
+        wchar_t system[MAX_PATH] = L"";
+        const UINT length = GetSystemDirectoryW(system, MAX_PATH);
+        if (length == 0 || length >= MAX_PATH) return false;
+        return launchAsync({L"open", std::wstring(system) + L"\\SystemPropertiesProtection.exe", L""});
+    }
     return false;
 }
 

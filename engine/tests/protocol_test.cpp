@@ -18,6 +18,10 @@ struct Fixture {
     uint64_t now = 1000;
     bool autostart = false;
     int configChanges = 0;
+    int restoreStarts = 0;
+    uint64_t restoreWindow = 0;
+    bool restoreStartWorks = true;
+    std::string restoreState = "idle";
     EngineService service{env.root(), env.dir, hooks()};
 
     Fixture() {
@@ -33,6 +37,13 @@ struct Fixture {
             return true;
         };
         h.configChanged = [this](const Config&) { ++configChanges; };
+        h.startRestorePoint = [this](uint64_t window) {
+            restoreWindow = window;
+            ++restoreStarts;
+            if (restoreStartWorks) restoreState = "waiting";
+            return restoreStartWorks;
+        };
+        h.restorePointState = [this] { return restoreState; };
         return h;
     }
     json send(std::string_view line) { return json::parse(service.handleMessage(line)); }
@@ -335,4 +346,25 @@ TEST_CASE("starting the engine changes no setting and creates no file") {
     }
     CHECK(env.system->values == FakeSystem{}.values);
     CHECK(std::filesystem::is_empty(env.dir));
+}
+
+TEST_CASE("a restore point is started once and its state is reported") {
+    Fixture f;
+    CHECK(f.send(R"({"id":1,"cmd":"getState"})").at("restorePoint") == "idle");
+    CHECK(f.send(R"({"id":2,"cmd":"restorePoint","window":4242})").at("ok") == true);
+    CHECK(f.restoreWindow == 4242);  // the UAC prompt belongs to the open window, so it is not hidden
+    const json again = f.send(R"({"id":3,"cmd":"restorePoint"})");
+    CHECK(again.at("ok") == false);
+    CHECK(again.at("error") == "busy");
+    CHECK(f.restoreStarts == 1);
+    f.restoreState = "cancelled";
+    CHECK(f.send(R"({"id":4,"cmd":"getState"})").at("restorePoint") == "cancelled");
+}
+
+TEST_CASE("a restore point that cannot start says so") {
+    Fixture f;
+    f.restoreStartWorks = false;
+    const json reply = f.send(R"({"id":1,"cmd":"restorePoint"})");
+    CHECK(reply.at("ok") == false);
+    CHECK(reply.at("error") == "failed");
 }

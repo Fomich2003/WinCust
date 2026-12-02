@@ -136,6 +136,14 @@ std::string EngineService::handleMessage(std::string_view line) {
             }
         } else if (name == "setWallpaper") {
             reply = setWallpaper(message);
+        } else if (name == "restorePoint") {
+            if (hooks_.restorePointState() == "waiting") {
+                reply = fail("busy");
+            } else {
+                const auto window = message.find("window");
+                const uint64_t owner = window != message.end() && window->is_number_unsigned() ? window->get<uint64_t>() : 0;
+                reply = hooks_.startRestorePoint(owner) ? json{{"ok", true}} : fail("failed");
+            }
         } else if (name == "desktopPreview") {
             reply = hooks_.desktopPreview();
         } else if (name == "profiles") {
@@ -198,7 +206,8 @@ EngineService::Reply EngineService::getState() const {
             {"settings", std::move(settings)},
             {"pending", apply_.hasPending()},
             {"secondsLeft", secondsLeft()},
-            {"rollbackProblem", rollbackProblem_}};
+            {"rollbackProblem", rollbackProblem_},
+            {"restorePoint", hooks_.restorePointState()}};
 }
 
 EngineService::Reply EngineService::apply(const json& message) {

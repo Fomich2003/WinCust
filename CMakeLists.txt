@@ -50,6 +50,7 @@ set(ENGINE_SOURCES
   engine/app/windows_settings.cpp
   engine/app/desktop_image.cpp
   engine/app/net.cpp
+  engine/app/restore_point.cpp
   engine/app/widgets/music_reader.cpp
   engine/app/widgets/widget_manager.cpp
   engine/app/widgets/widget_window.cpp

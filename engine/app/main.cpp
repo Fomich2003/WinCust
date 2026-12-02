@@ -22,6 +22,7 @@
 #include "windows_settings.h"
 #include "desktop_image.h"
 #include "music.h"
+#include "restore_point.h"
 #include "net.h"
 #include "widgets/widget_manager.h"
 
@@ -271,6 +272,10 @@ int runEngine(HINSTANCE instance, Options options) {
     };
     hooks.uninstallApp = startUninstaller;
     hooks.restartToFirmware = restartToFirmware;
+    // Never freed: its thread may still wait for the elevated copy when the engine exits.
+    static auto* const restorePoint = new RestorePointRunner();
+    hooks.startRestorePoint = [](uint64_t window) { return restorePoint->start(window); };
+    hooks.restorePointState = [] { return restorePoint->state(); };
     hooks.wallpaperApps = [] { return toJson(findWallpaperApps(AppSources::windows())); };
     hooks.openWallpaperApp = openWallpaperApp;
     hooks.openLink = openLink;
@@ -349,6 +354,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.tray = false;
     return runEngine(instance, {RegistryRoot(prefix), __wargv[2], __wargv[3], std::stoull(__wargv[4])});
 #else
+    // The elevated copy started by the Rollback tab: it touches no WinCust data and takes no lock.
+    if (__argc == 2 && std::wstring_view(__wargv[1]) == L"--restore-point") return createRestorePoint();
+
     const std::filesystem::path dir = dataDir();
     const std::wstring pipe = userPipeName();
     if (dir.empty() || pipe.empty()) return 1;

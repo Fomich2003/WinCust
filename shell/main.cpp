@@ -258,6 +258,11 @@ HRESULT lockDown() {
                         } else if (g.web) {
                             g.web->PostWebMessageAsString(toWide(nlohmann::json{{"id", id}, {"ok", false}, {"error", "cancelled"}}.dump()).c_str());
                         }
+                    } else if (cmd == "restorePoint") {
+                        // The UAC prompt is owned by this window; from the engine alone it would open minimized.
+                        nlohmann::json withOwner = message;
+                        withOwner["window"] = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(g.window));
+                        g.worker->post(withOwner.dump());
                     } else {
                         g.worker->post(line);
                     }

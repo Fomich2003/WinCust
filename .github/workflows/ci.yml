@@ -68,6 +68,13 @@ jobs:
           New-Item -ItemType Directory -Force results | Out-Null
           & .\scripts\sandbox\check.ps1 -App "$PWD\live" -Results "$PWD\results"
           exit $LASTEXITCODE
+      - name: Restore point
+        # The runner is admin. Windows Server has no System Restore, so 3 ("off") is the expected answer there.
+        shell: powershell
+        run: |
+          $p = Start-Process -FilePath "$PWD\live\WinCustEngine.exe" -ArgumentList '--restore-point' -Wait -PassThru
+          "restore point exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3) { exit 1 }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
