@@ -74,6 +74,12 @@ void WidgetWindow::setEditing(bool editing) {
     if (!lines_.empty()) draw();
 }
 
+void WidgetWindow::setLook(const WidgetLook& look) {
+    if (look == look_) return;
+    look_ = look;
+    if (!lines_.empty()) draw();
+}
+
 void WidgetWindow::show(std::vector<WidgetText> lines) {
     if (lines == lines_) return;
     lines_ = std::move(lines);
@@ -98,7 +104,7 @@ void WidgetWindow::draw() {
     float height = 0;
     for (const WidgetText& line : lines_) {
         ComPtr<IDWriteTextFormat> format;
-        if (FAILED(painter_.dwrite->CreateTextFormat(L"Segoe UI", nullptr,
+        if (FAILED(painter_.dwrite->CreateTextFormat(line.mono ? L"Cascadia Mono" : look_.font.c_str(), nullptr,
                                                      line.light ? DWRITE_FONT_WEIGHT_LIGHT : DWRITE_FONT_WEIGHT_NORMAL,
                                                      DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
                                                      line.size * scale, L"", &format))) {
@@ -144,6 +150,13 @@ void WidgetWindow::draw() {
         target->Clear(D2D1::ColorF(0, 0, 0, 0));
         result = target->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::White), &brush);
         if (SUCCEEDED(result)) {
+            if (look_.background != 0 && !editing_) {
+                const float shade = look_.background == 2 ? 1.0f : 0.0f;
+                brush->SetColor(D2D1::ColorF(shade, shade, shade, look_.opacity));
+                target->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(0, 0, static_cast<float>(w), static_cast<float>(h)),
+                                                               10 * scale, 10 * scale),
+                                             brush.Get());
+            }
             if (editing_) {
                 brush->SetColor(D2D1::ColorF(0, 0, 0, 0.45f));
                 target->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(0, 0, static_cast<float>(w), static_cast<float>(h)),
@@ -153,9 +166,11 @@ void WidgetWindow::draw() {
             target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);  // ClearType needs an opaque background
             float y = padding;
             for (const Line& line : layouts) {
-                brush->SetColor(D2D1::ColorF(0, 0, 0, 0.55f));  // shadow, so the text is readable on any wallpaper
-                target->DrawTextLayout(D2D1::Point2F(padding + scale, y + scale), line.layout.Get(), brush.Get());
-                brush->SetColor(D2D1::ColorF(D2D1::ColorF::White));
+                if (look_.background == 0) {
+                    brush->SetColor(D2D1::ColorF(0, 0, 0, 0.55f));  // shadow, so the text is readable on any wallpaper
+                    target->DrawTextLayout(D2D1::Point2F(padding + scale, y + scale), line.layout.Get(), brush.Get());
+                }
+                brush->SetColor(D2D1::ColorF(look_.r, look_.g, look_.b, 1.0f));
                 target->DrawTextLayout(D2D1::Point2F(padding, y), line.layout.Get(), brush.Get());
                 y += line.height;
             }

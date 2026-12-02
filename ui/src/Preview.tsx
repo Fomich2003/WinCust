@@ -1,5 +1,5 @@
 import type { Translate } from './model';
-import { SIMPLE_WIDGETS, type SimpleWidget, type WidgetSettings } from './pages/Widgets';
+import { FONTS, SIMPLE_WIDGETS, type SimpleWidget, type WidgetSettings } from './pages/Widgets';
 
 interface Props {
   get: (id: string) => number;
@@ -19,8 +19,21 @@ const SAMPLES: Record<SimpleWidget, string> = {
 // An approximate picture of the desktop. It shows the draft, never the real Windows.
 export function Preview({ get, widgets, tab, t }: Props) {
   const search = get('taskbar.search');
-  const { clock } = widgets;
+  const { clock, style } = widgets;
   const side = SIMPLE_WIDGETS.filter((id) => widgets[id].enabled);
+  const alpha = Math.round((style.opacity / 100) * 255).toString(16).padStart(2, '0');
+  const look = {
+    color: style.color,
+    fontFamily: FONTS[style.font] ?? FONTS[0],
+    background: style.background === 0 ? undefined : (style.background === 2 ? '#FFFFFF' : '#000000') + alpha,
+  };
+  const small = { ...look, fontSize: `${(15 * style.scale) / 100}px` };
+  const days = (() => {
+    const target = Date.parse(`${widgets.countdownDate}T00:00:00`);
+    if (Number.isNaN(target)) return null;
+    const today = new Date();
+    return Math.round((target - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);
+  })();
   return (
     <section
       className="preview"
@@ -74,18 +87,33 @@ export function Preview({ get, widgets, tab, t }: Props) {
         </div>
       )}
       {clock.enabled && (
-        <div className="sample-widget clock" data-testid="preview-clock" aria-hidden="true">
+        <div className="sample-widget clock" data-testid="preview-clock" data-background={style.background} style={look} aria-hidden="true">
           <b style={{ fontSize: clock.size * 0.7 }}>{clock.showSeconds ? '21:50:07' : '21:50'}</b>
           {clock.showDate && <span>{t('sampleDate')}</span>}
         </div>
       )}
-      {side.length > 0 && (
+      {(side.length > 0 || widgets.notes.enabled || widgets.countdown.enabled || widgets.calendar.enabled) && (
         <div className="sample-widget side" aria-hidden="true">
           {side.map((id) => (
-            <div key={id} data-testid={`preview-${id}`}>
+            <div key={id} data-testid={`preview-${id}`} data-background={style.background} style={small}>
               {SAMPLES[id]}
             </div>
           ))}
+          {widgets.notes.enabled && (
+            <div data-testid="preview-notes" style={small}>
+              {widgets.notesText || t('notes')}
+            </div>
+          )}
+          {widgets.countdown.enabled && (
+            <div data-testid="preview-countdown" style={small}>
+              {[widgets.countdownTitle, days === null ? t('setDate') : t('daysLeft', { days })].filter(Boolean).join(': ')}
+            </div>
+          )}
+          {widgets.calendar.enabled && (
+            <div data-testid="preview-calendar" style={small}>
+              {new Date().toLocaleDateString(t('locale'), { month: 'long', year: 'numeric' })}
+            </div>
+          )}
         </div>
       )}
       <div className="sample-taskbar" aria-hidden="true">

@@ -7,7 +7,8 @@ import { Preferences } from './pages/Preferences';
 import { Profiles } from './pages/Profiles';
 import { Safety } from './pages/Safety';
 import { Section } from './pages/Section';
-import { atPlacesOf, type WidgetSettings, Widgets, widgetsOf } from './pages/Widgets';
+import { MyLooks } from './pages/MyLooks';
+import { atPlacesOf, type WidgetSettings, Widgets, widgetsFromLook, widgetsOf } from './pages/Widgets';
 import { Wizard } from './pages/Wizard';
 import { Preview } from './Preview';
 import { SECTIONS, type SectionId } from './sections';
@@ -215,6 +216,24 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
                 </button>
               ))}
             </div>
+            <MyLooks
+              engine={engine}
+              looks={config.myLooks}
+              current={() => ({
+                settings: Object.fromEntries(
+                  Object.entries(state.settings)
+                    .filter(([, s]) => s.available !== false)
+                    .map(([id]) => [id, get(id)]),
+                ),
+                widgets,
+              })}
+              onUse={(look) => {
+                setDraft(Object.fromEntries(Object.entries(look.settings).filter(([id]) => id in state.settings)));
+                setWidgetDraft(widgetsFromLook(look.widgets, widgets));
+              }}
+              onSaved={setConfig}
+              t={t}
+            />
           </section>
         )}
         {isSection(tab) && <Section section={tab} state={state} get={get} set={set} t={t} />}

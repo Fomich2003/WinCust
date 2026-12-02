@@ -1,7 +1,10 @@
 #pragma once
 #include <windows.h>
 
+#include <chrono>
 #include <cstdint>
+#include <string_view>
+#include <vector>
 #include <optional>
 #include <string>
 
@@ -14,5 +17,11 @@ std::wstring formatDisk(wchar_t letter, uint64_t freeBytes, uint64_t totalBytes)
 std::wstring batteryText(const SYSTEM_POWER_STATUS& status);  // "BAT 85%", "BAT 85% +", "AC"
 // At most `max` characters, with an ellipsis, never half of a surrogate pair, no line breaks.
 std::wstring shorten(std::wstring text, size_t max);
+
+std::optional<std::chrono::year_month_day> parseDate(std::string_view text);  // exactly YYYY-MM-DD, a real date
+std::wstring countdownText(const std::wstring& title, std::chrono::year_month_day target,
+                           std::chrono::year_month_day today, bool ukrainian);
+// Month title, weekday header (Monday first), weeks. Every line but the first is 28 characters; today is in [ ].
+std::vector<std::wstring> calendarLines(std::chrono::year_month_day today, bool ukrainian);
 
 }  // namespace wincust

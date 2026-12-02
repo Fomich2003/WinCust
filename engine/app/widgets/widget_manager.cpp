@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "metrics.h"
+#include "text.h"
 #include "widget_manager.h"
 
 namespace wincust {
@@ -68,6 +69,15 @@ bool WidgetManager::any() const {
 
 void WidgetManager::apply(const Config& config) {
     config_ = config;
+    static const wchar_t* const kFonts[] = {L"Segoe UI", L"Bahnschrift", L"Cascadia Mono", L"Georgia"};
+    WidgetLook look;
+    const unsigned rgb = std::stoul(config.style.color.substr(1), nullptr, 16);
+    look.r = ((rgb >> 16) & 0xFF) / 255.0f;
+    look.g = ((rgb >> 8) & 0xFF) / 255.0f;
+    look.b = (rgb & 0xFF) / 255.0f;
+    look.background = config.style.background;
+    look.opacity = config.style.opacity / 100.0f;
+    look.font = kFonts[std::clamp(config.style.font, 0, 3)];
     for (const WidgetId id : kAllWidgets) {
         const WidgetPlace place = config.place(id);
         auto& slot = window(id);
@@ -84,6 +94,7 @@ void WidgetManager::apply(const Config& config) {
         }
         slot->place(place.x, place.y);
         slot->setEditing(editing_);
+        slot->setLook(look);
     }
     if (window(WidgetId::Music) && !music_) music_ = std::make_unique<MusicReader>(owner_, musicMessage_);
     if (!window(WidgetId::Music)) music_.reset();
@@ -146,7 +157,9 @@ void WidgetManager::arm() {
     GetLocalTime(&now);
     const WidgetPlan plan{window(WidgetId::Clock) != nullptr, config_.clock.showSeconds,
                           window(WidgetId::System) || window(WidgetId::Network) || window(WidgetId::Music),
-                          shouldPause(activity_), window(WidgetId::Disk) || window(WidgetId::Battery)};
+                          shouldPause(activity_),
+                          window(WidgetId::Disk) || window(WidgetId::Battery) || window(WidgetId::Notes) ||
+                              window(WidgetId::Countdown) || window(WidgetId::Calendar)};
     const auto delay = nextDelayMs(plan, now);
     if (delay) {
         // A little late rather than early, so the new minute has really begun.
@@ -173,13 +186,51 @@ std::vector<WidgetText> WidgetManager::lines(WidgetId id) {
         }
         case WidgetId::Music:
             return musicLines();
+        case WidgetId::Notes:
+        case WidgetId::Countdown:
+        case WidgetId::Calendar:
+            return personalLines(id);
     }
     return {};
+}
+
+float WidgetManager::textSize() const {
+    return kTextSize * static_cast<float>(config_.style.scale) / 100.0f;
+}
+
+std::vector<WidgetText> WidgetManager::personalLines(WidgetId id) const {
+    const bool uk = config_.language == "uk" || (config_.language.empty() && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_UKRAINIAN);
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    const std::chrono::year_month_day today{std::chrono::year{now.wYear}, std::chrono::month{now.wMonth},
+                                            std::chrono::day{now.wDay}};
+    std::vector<WidgetText> result;
+    if (id == WidgetId::Notes) {
+        std::wstring text = toWide(config_.notesText);
+        size_t start = 0;
+        while (result.size() < 8) {
+            const size_t end = text.find(L'\n', start);
+            result.push_back({shorten(text.substr(start, end - start), 40), textSize(), false});
+            if (end == std::wstring::npos) break;
+            start = end + 1;
+        }
+        if (text.empty()) result = {{uk ? L"Нотатка" : L"Note", textSize(), false}};
+    } else if (id == WidgetId::Countdown) {
+        const auto target = parseDate(config_.countdownDate);
+        const std::wstring title = toWide(config_.countdownTitle);
+        result.push_back({target ? countdownText(title, *target, today, uk) : (uk ? L"Вкажи дату" : L"Set a date"),
+                          textSize(), false});
+    } else {
+        for (const std::wstring& line : calendarLines(today, uk)) result.push_back({line, textSize() * 0.8f, false, true});
+        result.front().mono = false;
+    }
+    return result;
 }
 
 std::vector<WidgetText> WidgetManager::clockLines() const {
     const auto& c = config_.clock;
     const float size = static_cast<float>(c.size);
+    // The clock has its own size; the other widgets follow the style scale.
     wchar_t time[64] = L"";
     GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, c.showSeconds ? 0 : TIME_NOSECONDS, nullptr, nullptr, time, ARRAYSIZE(time));
     std::vector<WidgetText> result = {{time, size, true}};

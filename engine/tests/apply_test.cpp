@@ -313,8 +313,7 @@ TEST_CASE("config round trip") {
 TEST_CASE("every widget can be placed and moved on its own") {
     Config c;
     int n = 0;
-    for (const WidgetId id : {WidgetId::Clock, WidgetId::System, WidgetId::Network, WidgetId::Disk, WidgetId::Battery,
-                              WidgetId::Music}) {
+    for (const WidgetId id : kAllWidgets) {
         CHECK_FALSE(c.place(id).enabled);
         c.move(id, 10 + n, 20 + n);
         ++n;

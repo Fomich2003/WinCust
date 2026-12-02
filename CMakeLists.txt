@@ -91,6 +91,7 @@ add_executable(wincust_tests
   engine/tests/engine_client_test.cpp
   engine/tests/installed_apps_test.cpp
   engine/tests/metrics_test.cpp
+  engine/tests/personal_test.cpp
   engine/tests/pipe_test.cpp
   engine/tests/placement_test.cpp
   engine/tests/profile_test.cpp

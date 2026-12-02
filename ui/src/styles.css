@@ -25,7 +25,7 @@ button.primary:hover:not(:disabled) { background: #2d7360; }
 button:disabled { opacity: 0.45; cursor: default; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-main { display: grid; grid-template: auto 1fr auto / 170px 320px minmax(0, 1fr); height: 100vh; }
+main { display: grid; grid-template: auto minmax(0, 1fr) auto / 170px 320px minmax(0, 1fr); height: 100vh; overflow: hidden; }
 main > .notice { grid-column: 1 / -1; margin: 0; max-width: none; }
 nav { grid-row: 2; display: flex; flex-direction: column; gap: 4px; padding: 12px; }
 nav button { text-align: left; background: none; color: var(--muted); }
@@ -119,3 +119,19 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .profile small { color: var(--focus); font-size: 14px; font-weight: 400; }
 .profile ul { margin: 0 0 12px; padding-left: 20px; color: var(--muted); }
 nav { overflow-y: auto; }
+
+.group { margin-top: 24px; }
+.swatches { clear: both; display: flex; flex-wrap: wrap; gap: 8px; }
+.swatches button { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid var(--line); }
+.swatches button[aria-pressed='true'] { outline: 2px solid var(--focus); outline-offset: 2px; }
+.field textarea, .field input[type='text'], .field input[type='date'], .my-looks input[type='text'] {
+  display: block; width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--control); color: var(--text); font: inherit; resize: vertical;
+}
+.sample-widget.side > div { padding: 6px 10px; border-radius: 8px; white-space: pre-line; }
+.my-looks { margin-top: 28px; }
+.my-looks .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.my-looks .row input { margin-top: 0; }
+.saved-look span { margin-right: auto; }
+html, body { height: 100%; overflow: hidden; }
+.sample-widget.clock { left: 50%; right: auto; transform: translateX(-50%); padding: 6px 14px; border-radius: 10px; }

@@ -6,6 +6,8 @@
 #include <nlohmann/json.hpp>
 
 #include "atomic_file.h"
+#include "metrics.h"
+#include "settings.h"
 
 namespace wincust {
 
@@ -39,6 +41,82 @@ void readPlace(const json& root, const char* key, WidgetPlace& out) {
     readBool(*object, "enabled", out.enabled);
     readInt(*object, "x", out.x, kMinPos, kMaxPos);
     readInt(*object, "y", out.y, kMinPos, kMaxPos);
+}
+
+// Removes control characters (keeps line breaks if allowed) and cuts to a number of letters, never inside one.
+std::string cleanText(const std::string& text, size_t maxLetters, bool lines) {
+    std::string out;
+    size_t letters = 0;
+    for (size_t i = 0; i < text.size();) {
+        const unsigned char c = static_cast<unsigned char>(text[i]);
+        const size_t length = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 1;
+        if (c < 0x20 && !(lines && c == '\n')) {
+            ++i;
+            continue;
+        }
+        if (letters == maxLetters) break;
+        out.append(text, i, length);
+        ++letters;
+        i += length;
+    }
+    return out;
+}
+
+void readText(const json& root, const char* key, std::string& out, size_t maxLetters, bool lines) {
+    const auto it = root.find(key);
+    if (it != root.end() && it->is_string()) out = cleanText(it->get<std::string>(), maxLetters, lines);
+}
+
+void readStyle(const json& root, WidgetStyle& style) {
+    const json* object = child(root, "style");
+    if (!object) return;
+    const auto color = object->find("color");
+    if (color != object->end() && color->is_string()) {
+        std::string value = color->get<std::string>();
+        const bool hex = value.size() == 7 && value[0] == '#' &&
+                         std::all_of(value.begin() + 1, value.end(), [](char c) { return isxdigit(static_cast<unsigned char>(c)); });
+        if (hex) {
+            std::transform(value.begin(), value.end(), value.begin(), [](char c) { return static_cast<char>(toupper(c)); });
+            style.color = value;
+        }
+    }
+    readInt(*object, "background", style.background, 0, 2);
+    readInt(*object, "opacity", style.opacity, 0, 100);
+    readInt(*object, "font", style.font, 0, 3);
+    readInt(*object, "scale", style.scale, 70, 160);
+}
+
+void readLooks(const json& root, std::vector<SavedLook>& looks) {
+    const auto list = root.find("myLooks");
+    if (list == root.end() || !list->is_array()) return;
+    for (const json& item : *list) {
+        if (looks.size() == kMaxSavedLooks) break;
+        if (!item.is_object()) continue;
+        SavedLook look;
+        readText(item, "name", look.name, 40, false);
+        const auto first = look.name.find_first_not_of(' ');
+        if (first == std::string::npos) continue;
+        look.name = look.name.substr(first, look.name.find_last_not_of(' ') - first + 1);
+        if (const json* settings = child(item, "settings")) {
+            for (const auto& [id, value] : settings->items()) {
+                const SettingDef* def = findSetting(id);
+                if (!def || !value.is_number_integer()) continue;
+                const int64_t raw = value.get<int64_t>();
+                if (raw < 0 || raw > 0xFFFFFFFFll) continue;
+                const auto number = static_cast<DWORD>(raw);
+                if (isValid(*def, number)) look.settings[id] = number;
+            }
+        }
+        // Read through a Config, so only known widget keys with sane values are kept.
+        if (const json* widgets = child(item, "widgets")) {
+            json clean = *widgets;
+            clean.erase("myLooks");
+            look.widgets = Config::fromJson(clean).widgetsJson();
+        } else {
+            look.widgets = Config{}.widgetsJson();
+        }
+        looks.push_back(std::move(look));
+    }
 }
 
 json placeJson(const WidgetPlace& place) {
@@ -85,6 +163,15 @@ Config Config::fromJson(const json& root) {
     readPlace(root, "disk", c.disk);
     readPlace(root, "battery", c.battery);
     readPlace(root, "music", c.music);
+    readPlace(root, "notes", c.notes);
+    readPlace(root, "countdown", c.countdown);
+    readPlace(root, "calendar", c.calendar);
+    readStyle(root, c.style);
+    readText(root, "notesText", c.notesText, 300, true);
+    readText(root, "countdownTitle", c.countdownTitle, 40, false);
+    readText(root, "countdownDate", c.countdownDate, 10, false);
+    if (!parseDate(c.countdownDate)) c.countdownDate.clear();
+    readLooks(root, c.myLooks);
     return c;
 }
 
@@ -102,6 +189,12 @@ WidgetPlace Config::place(WidgetId id) const {
             return battery;
         case WidgetId::Music:
             return music;
+        case WidgetId::Notes:
+            return notes;
+        case WidgetId::Countdown:
+            return countdown;
+        case WidgetId::Calendar:
+            return calendar;
     }
     return {};
 }
@@ -124,13 +217,29 @@ void Config::move(WidgetId id, int x, int y) {
             return set(battery);
         case WidgetId::Music:
             return set(music);
+        case WidgetId::Notes:
+            return set(notes);
+        case WidgetId::Countdown:
+            return set(countdown);
+        case WidgetId::Calendar:
+            return set(calendar);
     }
 }
 
 json Config::toJson() const {
+    json root = widgetsJson();
+    root["language"] = language;
+    root["wizardDone"] = wizardDone;
+    json looks = json::array();
+    for (const SavedLook& look : myLooks) {
+        looks.push_back({{"name", look.name}, {"settings", look.settings}, {"widgets", look.widgets}});
+    }
+    root["myLooks"] = std::move(looks);
+    return root;
+}
+
+json Config::widgetsJson() const {
     return {
-        {"language", language},
-        {"wizardDone", wizardDone},
         {"clock",
          {{"enabled", clock.enabled},
           {"x", clock.x},
@@ -143,6 +252,18 @@ json Config::toJson() const {
         {"disk", placeJson(disk)},
         {"battery", placeJson(battery)},
         {"music", placeJson(music)},
+        {"notes", placeJson(notes)},
+        {"countdown", placeJson(countdown)},
+        {"calendar", placeJson(calendar)},
+        {"style",
+         {{"color", style.color},
+          {"background", style.background},
+          {"opacity", style.opacity},
+          {"font", style.font},
+          {"scale", style.scale}}},
+        {"notesText", notesText},
+        {"countdownTitle", countdownTitle},
+        {"countdownDate", countdownDate},
     };
 }
 

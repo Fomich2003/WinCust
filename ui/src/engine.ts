@@ -61,6 +61,20 @@ export interface Config {
   disk: WidgetPlace;
   battery: WidgetPlace;
   music: WidgetPlace;
+  notes: WidgetPlace;
+  countdown: WidgetPlace;
+  calendar: WidgetPlace;
+  style: { color: string; background: number; opacity: number; font: number; scale: number };
+  notesText: string;
+  countdownTitle: string;
+  countdownDate: string;
+  myLooks: SavedLook[];
+}
+
+export interface SavedLook {
+  name: string;
+  settings: Record<string, number>;
+  widgets: Record<string, unknown>;
 }
 
 export type Reply = { ok: boolean; error?: string } & Record<string, unknown>;

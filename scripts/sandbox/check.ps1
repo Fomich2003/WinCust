@@ -154,11 +154,13 @@ try {
         clock = @{ enabled = $true; x = 600; y = 60 }; system = @{ enabled = $true; x = 600; y = 220 }
         network = @{ enabled = $true; x = 600; y = 300 }; disk = @{ enabled = $true; x = 600; y = 380 }
         battery = @{ enabled = $true; x = 600; y = 440 }; music = @{ enabled = $true; x = 600; y = 500 }
+        notes = @{ enabled = $true; x = 900; y = 60 }; countdown = @{ enabled = $true; x = 900; y = 260 }
+        calendar = @{ enabled = $true; x = 900; y = 340 }; countdownDate = '2030-01-01'; notesText = "a`nb"
     }
     Assert-That (Send-Command $pipe 'setConfig' @{ config = $config }).ok 'widgets on'
     Start-Sleep -Seconds 10
     $visible = [WidgetWindows]::Visible($engine.Id)
-    Assert-That ($visible -eq 6) "all 6 widgets are drawn on the desktop ($visible)"
+    Assert-That ($visible -eq 9) "all 9 widgets are drawn on the desktop ($visible)"
     $engine.Refresh()
     $cpuStart = $engine.TotalProcessorTime.TotalSeconds
     Start-Sleep -Seconds 60

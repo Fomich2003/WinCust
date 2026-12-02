@@ -26,6 +26,14 @@ export function createDemoEngine(): Engine {
     disk: { enabled: false, x: 100, y: 420 },
     battery: { enabled: false, x: 100, y: 500 },
     music: { enabled: false, x: 100, y: 560 },
+    notes: { enabled: false, x: 400, y: 100 },
+    countdown: { enabled: false, x: 400, y: 300 },
+    calendar: { enabled: false, x: 400, y: 380 },
+    style: { color: '#FFFFFF', background: 0, opacity: 60, font: 0, scale: 100 },
+    notesText: '',
+    countdownTitle: '',
+    countdownDate: '',
+    myLooks: [],
   };
   const rollBack = () => {
     if (before) Object.assign(values, before);

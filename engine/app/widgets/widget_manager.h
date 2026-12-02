@@ -42,6 +42,8 @@ private:
     std::vector<WidgetText> networkLines();
     std::vector<WidgetText> diskLines();
     std::vector<WidgetText> musicLines() const;
+    std::vector<WidgetText> personalLines(WidgetId id) const;
+    float textSize() const;
 
     struct Traffic {
         uint64_t received = 0;

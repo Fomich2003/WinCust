@@ -14,7 +14,16 @@ struct WidgetText {
     std::wstring text;
     float size = 16;  // in DIPs
     bool light = false;
+    bool mono = false;  // fixed-width font, for the calendar
     bool operator==(const WidgetText&) const = default;
+};
+
+struct WidgetLook {
+    float r = 1, g = 1, b = 1;  // text color
+    int background = 0;         // 0 none, 1 dark, 2 light
+    float opacity = 0.6f;
+    std::wstring font = L"Segoe UI";
+    bool operator==(const WidgetLook&) const = default;
 };
 
 // Shared drawing objects, created once when the first widget appears. Drawing is done on the CPU:
@@ -41,6 +50,7 @@ public:
 
     void place(int x, int y);
     void setEditing(bool editing);
+    void setLook(const WidgetLook& look);
     // Redraws only when the content differs from what is on screen.
     void show(std::vector<WidgetText> lines);
     void displaysChanged();
@@ -57,6 +67,7 @@ private:
     int y_ = 0;
     bool editing_ = false;
     std::vector<WidgetText> lines_;
+    WidgetLook look_;
 };
 
 }  // namespace wincust
