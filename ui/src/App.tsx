@@ -157,8 +157,12 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
     const action = offerFor;
     setOfferFor(null);
     if (config) await saveConfig({ ...config, restoreOffered: true });
-    if (create) await engine.send('restorePoint').catch(() => setOffline(true));
-    else if (action) await action();
+    if (create) {
+      await engine.send('restorePoint').catch(() => setOffline(true));
+      setTab('safety'); // its progress and result are shown there
+    } else if (action) {
+      await action();
+    }
   };
 
   const applyAll = async (changes: Draft) => {

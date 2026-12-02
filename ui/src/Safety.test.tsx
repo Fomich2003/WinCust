@@ -156,3 +156,13 @@ test('saving widgets alone changes nothing in Windows and offers nothing', async
   await waitFor(() => expect(s.count('setConfig')).toBe(1));
   expect(s.config().restoreOffered).toBe(false);
 });
+
+test('after choosing a restore point first, the Rollback tab shows its progress', async () => {
+  const s = setup({ restoreOffered: false });
+  const user = await open(s.engine);
+  await changeAlignment(user);
+  await user.click(screen.getByRole('button', { name: 'Apply to Windows' }));
+  await user.click(screen.getByRole('button', { name: 'Create a restore point first' }));
+  await screen.findByText('Waiting for Windows…');
+  expect(screen.getByRole('tab', { name: 'Rollback' }).getAttribute('aria-selected')).toBe('true');
+});

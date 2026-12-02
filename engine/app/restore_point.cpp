@@ -3,54 +3,44 @@
 #include <windows.h>
 #include <objbase.h>
 #include <shellapi.h>
-#include <srrestoreptapi.h>
 
-#include <filesystem>
 #include <thread>
+
+#include "restore_point_command.h"
 
 namespace wincust {
 
 namespace {
 
-using SetRestorePoint = BOOL(WINAPI*)(PRESTOREPOINTINFOW, PSTATEMGRSTATUS);
+std::wstring systemDir() {
+    wchar_t dir[MAX_PATH] = L"";
+    const UINT length = GetSystemDirectoryW(dir, MAX_PATH);
+    return length > 0 && length < MAX_PATH ? std::wstring(dir, length) : std::wstring();
+}
 
-std::wstring ownExe() {
-    std::wstring self(32768, L'\0');
-    self.resize(GetModuleFileNameW(nullptr, self.data(), static_cast<DWORD>(self.size())));
-    return self;
+const char* stateOf(DWORD code) {
+    return code == 0 ? "done" : code == 3 ? "off" : "failed";
 }
 
 }  // namespace
 
-// Follows Microsoft's "Calling SRSetRestorePoint" sample.
-int createRestorePoint() {
-    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    if (FAILED(com)) return kRestorePointFailed;
-    // System Restore calls back into this process; it needs at least impersonate-level access.
-    CoInitializeSecurity(nullptr, -1, nullptr, nullptr, RPC_C_AUTHN_LEVEL_PKT_PRIVACY, RPC_C_IMP_LEVEL_IMPERSONATE,
-                         nullptr, EOAC_DYNAMIC_CLOAKING | EOAC_NO_CUSTOM_MARSHAL, nullptr);
-
-    int result = kRestorePointOff;
-    if (const HMODULE library = LoadLibraryExW(L"srclient.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        const auto set = reinterpret_cast<SetRestorePoint>(GetProcAddress(library, "SRSetRestorePointW"));
-        if (set) {
-            RESTOREPOINTINFOW info{};
-            info.dwEventType = BEGIN_SYSTEM_CHANGE;
-            info.dwRestorePtType = MODIFY_SETTINGS;
-            wcscpy_s(info.szDescription, L"WinCust");
-            STATEMGRSTATUS status{};
-            if (set(&info, &status)) {
-                info.dwEventType = END_SYSTEM_CHANGE;
-                info.llSequenceNumber = status.llSequenceNumber;
-                result = set(&info, &status) ? kRestorePointDone : kRestorePointFailed;
-            } else {
-                result = status.nStatus == ERROR_SERVICE_DISABLED ? kRestorePointOff : kRestorePointFailed;
-            }
-        }
-        FreeLibrary(library);
+int runRestorePointNow() {
+    const std::wstring dir = systemDir();
+    if (dir.empty()) return 1;
+    const std::wstring program = restorePointProgram(dir);
+    std::wstring command = L"\"" + program + L"\" " + restorePointArguments();
+    STARTUPINFOW startup{sizeof(startup)};
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(program.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                        dir.c_str(), &startup, &process)) {
+        return 1;
     }
-    CoUninitialize();
-    return result;
+    WaitForSingleObject(process.hProcess, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(process.hProcess, &code);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return static_cast<int>(code);
 }
 
 bool RestorePointRunner::start(uint64_t window) {
@@ -62,22 +52,27 @@ bool RestorePointRunner::start(uint64_t window) {
     // The UAC prompt and the restore point can take a while: never on the pipe or window thread.
     std::thread([this, window] {
         const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        const std::wstring exe = ownExe();
+        const std::wstring dir = systemDir();
+        const std::wstring program = restorePointProgram(dir);
+        const std::wstring args = restorePointArguments();
         SHELLEXECUTEINFOW info{sizeof(info)};
         info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
         info.hwnd = IsWindow(reinterpret_cast<HWND>(window)) ? reinterpret_cast<HWND>(window) : nullptr;
         info.lpVerb = L"runas";
-        info.lpFile = exe.c_str();
-        info.lpParameters = L"--restore-point";
+        info.lpFile = program.c_str();
+        info.lpParameters = args.c_str();
+        info.lpDirectory = dir.c_str();
         info.nShow = SW_HIDE;
-        if (!ShellExecuteExW(&info) || !info.hProcess) {
+        if (dir.empty()) {
+            finish("failed");
+        } else if (!ShellExecuteExW(&info) || !info.hProcess) {
             finish(GetLastError() == ERROR_CANCELLED ? "cancelled" : "failed");
         } else {
             WaitForSingleObject(info.hProcess, INFINITE);
-            DWORD code = kRestorePointFailed;
+            DWORD code = 1;
             GetExitCodeProcess(info.hProcess, &code);
             CloseHandle(info.hProcess);
-            finish(code == kRestorePointDone ? "done" : code == kRestorePointOff ? "off" : "failed");
+            finish(stateOf(code));
         }
         if (SUCCEEDED(com)) CoUninitialize();
     }).detach();

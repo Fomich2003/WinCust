@@ -354,8 +354,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.tray = false;
     return runEngine(instance, {RegistryRoot(prefix), __wargv[2], __wargv[3], std::stoull(__wargv[4])});
 #else
-    // The elevated copy started by the Rollback tab: it touches no WinCust data and takes no lock.
-    if (__argc == 2 && std::wstring_view(__wargv[1]) == L"--restore-point") return createRestorePoint();
+    // For the CI check only: runs the restore point command without UAC. The Rollback tab never uses this.
+    if (__argc == 2 && std::wstring_view(__wargv[1]) == L"--restore-point") return runRestorePointNow();
 
     const std::filesystem::path dir = dataDir();
     const std::wstring pipe = userPipeName();

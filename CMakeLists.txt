@@ -26,6 +26,7 @@ add_library(wincust_core STATIC
   engine/core/installed_apps.cpp
   engine/core/metrics.cpp
   engine/core/music.cpp
+  engine/core/restore_point_command.cpp
   engine/core/pcinfo.cpp
   engine/core/placement.cpp
   engine/core/profiles.cpp
@@ -107,6 +108,7 @@ add_executable(wincust_tests
   engine/tests/snapshot_test.cpp
   engine/tests/wallpaper_apps_test.cpp
   engine/tests/wallpaper_test.cpp
+  engine/tests/restore_point_test.cpp
   engine/tests/widget_content_test.cpp)
 target_link_libraries(wincust_tests PRIVATE wincust_pipe wincust_client)
 target_compile_definitions(wincust_tests PRIVATE
