@@ -12,6 +12,7 @@ export const OTHER_WIDGETS = {
   countdownTitle: '',
   countdownDate: '',
   myLooks: [],
+  skins: { clock: 0, system: 0, network: 0, disk: 0, battery: 0, music: 0, countdown: 0, calendar: 0 },
 };
 
 export const DEFAULT_STYLE = OTHER_WIDGETS.style;

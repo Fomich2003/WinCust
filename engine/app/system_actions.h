@@ -7,6 +7,12 @@ namespace wincust {
 // or its uninstaller cannot be trusted. Never waits for the user.
 bool startUninstaller(const std::string& appId);
 
+// Starts Wallpaper Engine or Lively Wallpaper if it is installed.
+bool openWallpaperApp(const std::string& appId);
+
+// Opens one of a fixed list of pages ("lively-get", "wallpaper-engine-get", "windows-wallpaper"). Nothing else.
+bool openLink(const std::string& linkId);
+
 // Asks Windows (UAC) to restart into the firmware setup. False on PCs without UEFI.
 bool restartToFirmware();
 

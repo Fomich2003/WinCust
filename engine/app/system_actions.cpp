@@ -7,6 +7,11 @@
 #include <memory>
 
 #include "installed_apps.h"
+#include "wallpaper_apps.h"
+
+#include <winrt/Windows.ApplicationModel.Core.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Management.Deployment.h>
 
 namespace wincust {
 
@@ -48,6 +53,60 @@ bool startUninstaller(const std::string& appId) {
         if (app.store) return launchAsync({L"open", L"ms-settings:appsfeatures", L""});
         const auto command = parseUninstall(app.uninstall, fileExists);
         return command && launchAsync({L"open", command->exe, command->args});
+    }
+    return false;
+}
+
+namespace {
+
+struct PackageLaunch {
+    std::wstring name;
+};
+
+// Store apps are started through Windows, by package name. Runs on a pool thread.
+void CALLBACK launchPackageNow(PTP_CALLBACK_INSTANCE instance, void* context) {
+    CallbackMayRunLong(instance);
+    const std::unique_ptr<PackageLaunch> launch(static_cast<PackageLaunch*>(context));
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    try {
+        winrt::Windows::Management::Deployment::PackageManager manager;
+        for (const auto& package : manager.FindPackagesForUser(L"")) {
+            if (std::wstring_view(package.Id().Name()) != launch->name) continue;
+            const auto entries = package.GetAppListEntriesAsync().get();
+            if (entries.Size() > 0) entries.GetAt(0).LaunchAsync().get();
+            break;
+        }
+    } catch (const winrt::hresult_error&) {
+        // The app went away meanwhile; nothing to do.
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+}
+
+}  // namespace
+
+bool openWallpaperApp(const std::string& appId) {
+    for (const WallpaperApp& app : findWallpaperApps(AppSources::windows())) {
+        if (app.id != appId || !app.installed) continue;
+        if (app.id == "wallpaperengine") return launchAsync({L"open", L"steam://rungameid/431960", L""});
+        if (!app.exe.empty() && fileExists(app.exe)) return launchAsync({L"open", app.exe, L""});
+        if (!app.package.empty()) {
+            auto context = std::make_unique<PackageLaunch>(PackageLaunch{app.package});
+            if (!TrySubmitThreadpoolCallback(launchPackageNow, context.get(), nullptr)) return false;
+            context.release();
+            return true;
+        }
+    }
+    return false;
+}
+
+bool openLink(const std::string& linkId) {
+    static const std::pair<const char*, const wchar_t*> kLinks[] = {
+        {"lively-get", L"ms-windows-store://pdp/?productid=9NTM2QC6QWS7"},
+        {"wallpaper-engine-get", L"https://store.steampowered.com/app/431960/"},
+        {"windows-wallpaper", L"ms-settings:personalization-background"},
+    };
+    for (const auto& [id, target] : kLinks) {
+        if (linkId == id) return launchAsync({L"open", target, L""});
     }
     return false;
 }

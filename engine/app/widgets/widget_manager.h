@@ -37,13 +37,13 @@ private:
     void refresh();
     void arm();
     std::vector<WidgetText> lines(WidgetId id);
-    std::vector<WidgetText> clockLines() const;
-    std::vector<WidgetText> systemLines();
-    std::vector<WidgetText> networkLines();
-    std::vector<WidgetText> diskLines();
-    std::vector<WidgetText> musicLines() const;
-    std::vector<WidgetText> personalLines(WidgetId id) const;
+    std::vector<WidgetText> noteLines() const;
+    ClockFacts clockFacts() const;
+    std::chrono::year_month_day today() const;
+    bool ukrainian() const;
     float textSize() const;
+    void readNetwork();
+    void readDisks();
 
     struct Traffic {
         uint64_t received = 0;
@@ -66,7 +66,7 @@ private:
     uint64_t receivedRate_ = 0;
     uint64_t sentRate_ = 0;
     uint64_t diskReadMs_ = 0;
-    std::vector<WidgetText> disk_;
+    std::vector<DriveFacts> drives_;
     std::unique_ptr<MusicReader> music_;
     std::unique_ptr<Painter> painter_;
     std::array<std::unique_ptr<WidgetWindow>, kWidgetCount> windows_;

@@ -31,6 +31,11 @@ public:
         std::function<nlohmann::json()> accounts = [] { return nlohmann::json::array(); };
         // False when the app is not known or has no usable uninstaller.
         std::function<bool(const std::string&)> uninstallApp = [](const std::string&) { return false; };
+        std::function<nlohmann::json()> wallpaperApps = [] { return nlohmann::json::array(); };
+        // False when the app is not installed. The id comes from the UI and is checked by the hook.
+        std::function<bool(const std::string&)> openWallpaperApp = [](const std::string&) { return false; };
+        // Only a fixed list of links; false for anything else.
+        std::function<bool(const std::string&)> openLink = [](const std::string&) { return false; };
         std::function<bool()> restartToFirmware = [] { return false; };
         std::function<uint64_t()> nowMs;
         uint64_t countdownMs = 15000;

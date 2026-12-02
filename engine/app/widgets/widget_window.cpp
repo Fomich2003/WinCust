@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <math.h>
 #include <utility>
 
 #include "placement.h"
@@ -96,16 +97,31 @@ void WidgetWindow::draw() {
     const float padding = kPadding * scale;
 
     struct Line {
-        ComPtr<IDWriteTextLayout> layout;
+        ComPtr<IDWriteTextLayout> layout;  // empty for bars and clock faces
         float height;
+        const WidgetText* item;
     };
     std::vector<Line> layouts;
     float width = 0;
     float height = 0;
     for (const WidgetText& line : lines_) {
+        if (line.kind == WidgetText::Kind::Bar) {
+            width = std::max(width, line.size * scale);
+            height += 12 * scale;
+            layouts.push_back({nullptr, 12 * scale, &line});
+            continue;
+        }
+        if (line.kind == WidgetText::Kind::Dial) {
+            width = std::max(width, line.size * scale);
+            height += line.size * scale + 6 * scale;
+            layouts.push_back({nullptr, line.size * scale + 6 * scale, &line});
+            continue;
+        }
+        const DWRITE_FONT_WEIGHT weight = line.bold    ? DWRITE_FONT_WEIGHT_SEMI_BOLD
+                                          : line.light ? DWRITE_FONT_WEIGHT_LIGHT
+                                                       : DWRITE_FONT_WEIGHT_NORMAL;
         ComPtr<IDWriteTextFormat> format;
-        if (FAILED(painter_.dwrite->CreateTextFormat(line.mono ? L"Cascadia Mono" : look_.font.c_str(), nullptr,
-                                                     line.light ? DWRITE_FONT_WEIGHT_LIGHT : DWRITE_FONT_WEIGHT_NORMAL,
+        if (FAILED(painter_.dwrite->CreateTextFormat(line.mono ? L"Cascadia Mono" : look_.font.c_str(), nullptr, weight,
                                                      DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
                                                      line.size * scale, L"", &format))) {
             return;
@@ -120,7 +136,7 @@ void WidgetWindow::draw() {
         if (FAILED(layout->GetMetrics(&metrics))) return;
         width = std::max(width, metrics.width);
         height += metrics.height;
-        layouts.push_back({layout, metrics.height});
+        layouts.push_back({layout, metrics.height, &line});
     }
     const LONG w = static_cast<LONG>(std::ceil(width + 2 * padding));
     const LONG h = static_cast<LONG>(std::ceil(height + 2 * padding));
@@ -165,7 +181,46 @@ void WidgetWindow::draw() {
             }
             target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);  // ClearType needs an opaque background
             float y = padding;
+            const D2D1_COLOR_F ink = D2D1::ColorF(look_.r, look_.g, look_.b, 1.0f);
             for (const Line& line : layouts) {
+                const WidgetText& item = *line.item;
+                if (item.kind == WidgetText::Kind::Bar) {
+                    const float length = item.size * scale;
+                    const D2D1_RECT_F track = D2D1::RectF(padding, y + 3 * scale, padding + length, y + 9 * scale);
+                    brush->SetColor(D2D1::ColorF(look_.r, look_.g, look_.b, 0.25f));
+                    target->FillRoundedRectangle(D2D1::RoundedRect(track, 3 * scale, 3 * scale), brush.Get());
+                    D2D1_RECT_F fill = track;
+                    fill.right = track.left + length * item.value;
+                    brush->SetColor(ink);
+                    if (item.value > 0) target->FillRoundedRectangle(D2D1::RoundedRect(fill, 3 * scale, 3 * scale), brush.Get());
+                    y += line.height;
+                    continue;
+                }
+                if (item.kind == WidgetText::Kind::Dial) {
+                    const float r = item.size * scale / 2;
+                    const D2D1_POINT_2F c = D2D1::Point2F(padding + r, y + r);
+                    brush->SetColor(D2D1::ColorF(look_.r, look_.g, look_.b, 0.35f));
+                    target->DrawEllipse(D2D1::Ellipse(c, r - scale, r - scale), brush.Get(), 1.5f * scale);
+                    brush->SetColor(ink);
+                    for (int tick = 0; tick < 12; ++tick) {
+                        const float a = tick * 3.14159265f / 6;
+                        const float inner = tick % 3 == 0 ? r * 0.78f : r * 0.86f;
+                        target->DrawLine(D2D1::Point2F(c.x + inner * sinf(a), c.y - inner * cosf(a)),
+                                         D2D1::Point2F(c.x + r * 0.92f * sinf(a), c.y - r * 0.92f * cosf(a)), brush.Get(),
+                                         1.5f * scale);
+                    }
+                    const auto hand = [&](float degrees, float length, float thickness) {
+                        const float a = degrees * 3.14159265f / 180;
+                        target->DrawLine(c, D2D1::Point2F(c.x + length * sinf(a), c.y - length * cosf(a)), brush.Get(),
+                                         thickness);
+                    };
+                    hand(item.hour, r * 0.5f, 3.5f * scale);
+                    hand(item.minute, r * 0.75f, 2.5f * scale);
+                    if (item.second >= 0) hand(item.second, r * 0.85f, 1.0f * scale);
+                    target->FillEllipse(D2D1::Ellipse(c, 3 * scale, 3 * scale), brush.Get());
+                    y += line.height;
+                    continue;
+                }
                 if (look_.background == 0) {
                     brush->SetColor(D2D1::ColorF(0, 0, 0, 0.55f));  // shadow, so the text is readable on any wallpaper
                     target->DrawTextLayout(D2D1::Point2F(padding + scale, y + scale), line.layout.Get(), brush.Get());

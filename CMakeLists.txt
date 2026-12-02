@@ -31,7 +31,9 @@ add_library(wincust_core STATIC
   engine/core/registry.cpp
   engine/core/settings.cpp
   engine/core/snapshot.cpp
-  engine/core/text.cpp)
+  engine/core/text.cpp
+  engine/core/wallpaper_apps.cpp
+  engine/core/widget_content.cpp)
 target_include_directories(wincust_core PUBLIC engine/core ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_include_directories(wincust_core SYSTEM PUBLIC third_party)
 target_link_libraries(wincust_core PUBLIC wincust_build netapi32)
@@ -52,7 +54,7 @@ set(ENGINE_SOURCES
   engine/app/engine.manifest)
 set(ENGINE_LIBRARIES wincust_pipe shell32 ole32 d2d1 dwrite wtsapi32 iphlpapi powrprof windowsapp)
 # The Windows Runtime headers are not warning-free.
-set_source_files_properties(engine/app/widgets/music_reader.cpp PROPERTIES COMPILE_OPTIONS "/external:anglebrackets;/external:W0")
+set_source_files_properties(engine/app/widgets/music_reader.cpp engine/app/system_actions.cpp PROPERTIES COMPILE_OPTIONS "/external:anglebrackets;/external:W0")
 
 add_executable(WinCustEngine WIN32 ${ENGINE_SOURCES})
 target_link_libraries(WinCustEngine PRIVATE ${ENGINE_LIBRARIES})
@@ -97,7 +99,9 @@ add_executable(wincust_tests
   engine/tests/profile_test.cpp
   engine/tests/protocol_test.cpp
   engine/tests/settings_test.cpp
-  engine/tests/snapshot_test.cpp)
+  engine/tests/snapshot_test.cpp
+  engine/tests/wallpaper_apps_test.cpp
+  engine/tests/widget_content_test.cpp)
 target_link_libraries(wincust_tests PRIVATE wincust_pipe wincust_client)
 target_compile_definitions(wincust_tests PRIVATE
   CRASH_CHILD_PATH=L"$<TARGET_FILE:crash_child>"

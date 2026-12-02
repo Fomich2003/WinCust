@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Choice, Toggle } from '../controls';
 import type { Config, Engine } from '../engine';
 import type { TextKey, Translate } from '../model';
+import { sampleFacts, SKINS, type SkinWidget } from '../skins';
 
 export const SIMPLE_WIDGETS = ['system', 'network', 'disk', 'battery', 'music'] as const;
 export const PLACED_WIDGETS = [...SIMPLE_WIDGETS, 'notes', 'countdown', 'calendar'] as const;
@@ -9,12 +10,12 @@ export type SimpleWidget = (typeof SIMPLE_WIDGETS)[number];
 export type PlacedWidget = (typeof PLACED_WIDGETS)[number];
 export type WidgetSettings = Pick<
   Config,
-  'clock' | PlacedWidget | 'style' | 'notesText' | 'countdownTitle' | 'countdownDate'
+  'clock' | PlacedWidget | 'style' | 'skins' | 'notesText' | 'countdownTitle' | 'countdownDate'
 >;
 
 export function widgetsOf(config: Config): WidgetSettings {
-  const { clock, style, notesText, countdownTitle, countdownDate } = config;
-  const result = { clock, style, notesText, countdownTitle, countdownDate } as WidgetSettings;
+  const { clock, style, skins, notesText, countdownTitle, countdownDate } = config;
+  const result = { clock, style, skins, notesText, countdownTitle, countdownDate } as WidgetSettings;
   for (const id of PLACED_WIDGETS) result[id] = config[id];
   return result;
 }
@@ -67,6 +68,33 @@ interface Props {
   t: Translate;
 }
 
+interface PickerProps {
+  widget: SkinWidget;
+  label: string;
+  value: number;
+  onPick: (skin: number) => void;
+  locale: string;
+  t: Translate;
+}
+
+// "Just pick a look", like skins in Rainmeter: every card is a small live sample.
+function SkinPicker({ widget, label, value, onPick, locale, t }: PickerProps) {
+  const facts = sampleFacts(locale, 22, { countdownTitle: t('countdownWidget'), days: 22 });
+  return (
+    <fieldset className="field skins" role="group" aria-label={t('skinGroup', { name: label })}>
+      <legend>{t('skinGroup', { name: label })}</legend>
+      <div className="skin-cards">
+        {SKINS[widget].map((skin, i) => (
+          <button key={skin.name} type="button" aria-label={t(skin.name)} aria-pressed={value === i} onClick={() => onPick(i)}>
+            <span className="skin-sample">{skin.render(facts)}</span>
+            <span className="skin-name">{t(skin.name)}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function Widgets({ engine, value, onChange, t }: Props) {
   const { clock, style } = value;
   const [moving, setMoving] = useState(false);
@@ -89,6 +117,16 @@ export function Widgets({ engine, value, onChange, t }: Props) {
   const change = (part: Partial<WidgetSettings>) => onChange({ ...value, ...part });
   const setClock = (part: Partial<Config['clock']>) => change({ clock: { ...clock, ...part } });
   const setStyle = (part: Partial<Config['style']>) => change({ style: { ...style, ...part } });
+  const picker = (widget: SkinWidget, label: TextKey) => (
+    <SkinPicker
+      widget={widget}
+      label={t(label)}
+      value={value.skins[widget]}
+      onPick={(skin) => change({ skins: { ...value.skins, [widget]: skin } })}
+      locale={t('locale')}
+      t={t}
+    />
+  );
   const toggle = (id: PlacedWidget, label: TextKey) => (
     <Toggle label={t(label)} checked={value[id].enabled} onChange={(enabled) => change({ [id]: { ...value[id], enabled } })} />
   );
@@ -98,6 +136,7 @@ export function Widgets({ engine, value, onChange, t }: Props) {
       <Toggle label={t('clock')} checked={clock.enabled} onChange={(enabled) => setClock({ enabled })} />
       {clock.enabled && (
         <>
+          {picker('clock', 'clock')}
           <label className="field range">
             <span>{t('clockSize')}</span>
             <input type="range" min={28} max={96} value={clock.size} onChange={(e) => setClock({ size: Number(e.target.value) })} />
@@ -107,7 +146,11 @@ export function Widgets({ engine, value, onChange, t }: Props) {
         </>
       )}
       {SIMPLE_WIDGETS.map((id) => (
-        <div key={id}>{toggle(id, NAMES[id])}</div>
+        <div key={id}>
+          {toggle(id, NAMES[id])}
+          {value[id].enabled && id !== 'battery' && SKINS[id].length > 1 && picker(id, NAMES[id])}
+          {value[id].enabled && id === 'battery' && picker('battery', NAMES[id])}
+        </div>
       ))}
 
       {toggle('notes', 'notes')}
@@ -126,6 +169,7 @@ export function Widgets({ engine, value, onChange, t }: Props) {
       {toggle('countdown', 'countdownWidget')}
       {value.countdown.enabled && (
         <>
+          {picker('countdown', 'countdownWidget')}
           <label className="field">
             <span>{t('countdownTitle')}</span>
             <input
@@ -148,6 +192,7 @@ export function Widgets({ engine, value, onChange, t }: Props) {
         </>
       )}
       {toggle('calendar', 'calendar')}
+      {value.calendar.enabled && picker('calendar', 'calendar')}
 
       <h2 className="group">{t('widgetLook')}</h2>
       <fieldset className="field">

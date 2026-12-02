@@ -9,6 +9,7 @@ import { Safety } from './pages/Safety';
 import { Section } from './pages/Section';
 import { MyLooks } from './pages/MyLooks';
 import { atPlacesOf, type WidgetSettings, Widgets, widgetsFromLook, widgetsOf } from './pages/Widgets';
+import { Wallpapers } from './pages/Wallpapers';
 import { Wizard } from './pages/Wizard';
 import { Preview } from './Preview';
 import { SECTIONS, type SectionId } from './sections';
@@ -19,7 +20,7 @@ interface Props {
   pollMs?: number;
 }
 
-type Tab = SectionId | 'looks' | 'widgets' | 'pc' | 'safety' | 'preferences';
+type Tab = SectionId | 'looks' | 'widgets' | 'wallpapers' | 'pc' | 'safety' | 'preferences';
 
 const TABS: [Tab, TextKey][] = [
   ['looks', 'tabLooks'],
@@ -30,6 +31,7 @@ const TABS: [Tab, TextKey][] = [
   ['animations', 'tabAnimations'],
   ['games', 'tabGames'],
   ['widgets', 'tabWidgets'],
+  ['wallpapers', 'tabWallpapers'],
   ['pc', 'tabPc'],
   ['safety', 'tabSafety'],
   ['preferences', 'tabPreferences'],
@@ -248,6 +250,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
           />
         )}
         {tab === 'widgets' && <Widgets engine={engine} value={widgets} onChange={setWidgetDraft} t={t} />}
+        {tab === 'wallpapers' && <Wallpapers engine={engine} t={t} />}
         {tab === 'pc' && <Pc engine={engine} t={t} />}
         {tab === 'preferences' && <Preferences engine={engine} language={language} onConfig={setConfig} t={t} />}
         {tab === 'safety' && <Safety engine={engine} t={t} onChanged={refresh} />}

@@ -264,6 +264,33 @@ TEST_CASE("editWidgets passes the switch on and refuses anything else") {
     CHECK(seen == std::vector<bool>{true, false});
 }
 
+TEST_CASE("opening wallpaper apps and links passes only strings to the hooks") {
+    TestEnv env;
+    std::vector<std::string> apps;
+    std::vector<std::string> links;
+    EngineService::Hooks h;
+    h.nowMs = [] { return uint64_t{1}; };
+    h.openWallpaperApp = [&](const std::string& id) {
+        apps.push_back(id);
+        return id == "lively";
+    };
+    h.openLink = [&](const std::string& id) {
+        links.push_back(id);
+        return id == "lively-get";
+    };
+    EngineService service(env.root(), env.dir, h);
+    service.start();
+    const auto ok = [&](const char* line) { return json::parse(service.handleMessage(line)).at("ok") == true; };
+    CHECK(ok(R"({"id":1,"cmd":"openWallpaperApp","app":"lively"})"));
+    CHECK_FALSE(ok(R"({"id":1,"cmd":"openWallpaperApp","app":"notepad"})"));
+    CHECK_FALSE(ok(R"({"id":1,"cmd":"openWallpaperApp","app":1})"));
+    CHECK(ok(R"({"id":1,"cmd":"openLink","link":"lively-get"})"));
+    CHECK_FALSE(ok(R"({"id":1,"cmd":"openLink","link":"https://example.com"})"));
+    CHECK_FALSE(ok(R"({"id":1,"cmd":"openLink"})"));
+    CHECK(apps == std::vector<std::string>{"lively", "notepad"});
+    CHECK(links == std::vector<std::string>{"lively-get", "https://example.com"});
+}
+
 TEST_CASE("removing an app and restarting need an explicit confirmation") {
     TestEnv env;
     std::vector<std::string> removed;

@@ -18,6 +18,9 @@ One JSON object per line, UTF-8, at most 64 KB. Every request has an integer `id
 | `accounts` | | `accounts` (`name`, `current`) |
 | `pcInfo` | | `pc` (facts, null when not readable) |
 | `advice` | | `advice` (`id`, `status`: good, improve, unknown; `source`) |
+| `wallpaperApps` | | `apps` (`id`, `name`, `installed`, `getLink`) |
+| `openWallpaperApp` | `app` (wallpaperengine, lively) | |
+| `openLink` | `link` (lively-get, wallpaper-engine-get, windows-wallpaper) | |
 | `restartToFirmware` | `confirm: true` | |
 
 The UI sends setting ids only. The engine rejects unknown ids, wrong types and out-of-range values, and owns the 15 second countdown. While `pending` is true the UI polls `getState`.

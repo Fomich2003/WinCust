@@ -69,6 +69,7 @@ export interface Config {
   countdownTitle: string;
   countdownDate: string;
   myLooks: SavedLook[];
+  skins: Record<'clock' | 'system' | 'network' | 'disk' | 'battery' | 'music' | 'countdown' | 'calendar', number>;
 }
 
 export interface SavedLook {

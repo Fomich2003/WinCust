@@ -148,6 +148,17 @@ std::string EngineService::handleMessage(std::string_view line) {
                 hooks_.editWidgets(on->get<bool>());
                 reply = {{"ok", true}};
             }
+        } else if (name == "wallpaperApps") {
+            reply = {{"ok", true}, {"apps", hooks_.wallpaperApps()}};
+        } else if (name == "openWallpaperApp" || name == "openLink") {
+            const auto target = message.find(name == "openLink" ? "link" : "app");
+            if (target == message.end() || !target->is_string()) {
+                reply = fail("badMessage");
+            } else {
+                const auto& value = target->get_ref<const std::string&>();
+                const bool done = name == "openLink" ? hooks_.openLink(value) : hooks_.openWallpaperApp(value);
+                reply = done ? json{{"ok", true}} : fail("notAvailable");
+            }
         } else if (name == "pcInfo") {
             reply = {{"ok", true}, {"pc", hooks_.pcInfo()}};
         } else if (name == "advice") {

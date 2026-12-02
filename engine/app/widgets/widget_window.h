@@ -8,15 +8,10 @@
 #include <string>
 #include <vector>
 
+#include "widget_content.h"
+
 namespace wincust {
 
-struct WidgetText {
-    std::wstring text;
-    float size = 16;  // in DIPs
-    bool light = false;
-    bool mono = false;  // fixed-width font, for the calendar
-    bool operator==(const WidgetText&) const = default;
-};
 
 struct WidgetLook {
     float r = 1, g = 1, b = 1;  // text color

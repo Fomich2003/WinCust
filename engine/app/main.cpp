@@ -18,6 +18,7 @@
 #include "installed_apps.h"
 #include "pipe_server.h"
 #include "system_actions.h"
+#include "wallpaper_apps.h"
 #include "windows_settings.h"
 #include "widgets/widget_manager.h"
 
@@ -266,6 +267,9 @@ int runEngine(HINSTANCE instance, Options options) {
     };
     hooks.uninstallApp = startUninstaller;
     hooks.restartToFirmware = restartToFirmware;
+    hooks.wallpaperApps = [] { return toJson(findWallpaperApps(AppSources::windows())); };
+    hooks.openWallpaperApp = openWallpaperApp;
+    hooks.openLink = openLink;
 #endif
     g.service = std::make_unique<EngineService>(std::move(options.root), std::move(options.dir), std::move(hooks));
     g.service->start();

@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "widget_content.h"
+
 namespace wincust {
 
 enum class WidgetId { Clock, System, Network, Disk, Battery, Music, Notes, Countdown, Calendar };
@@ -30,6 +32,12 @@ struct WidgetStyle {
     int font = 0;                   // 0 Segoe UI, 1 Bahnschrift, 2 Cascadia Mono, 3 Georgia
     int scale = 100;                // text size of the small widgets, 70..160 %
     bool operator==(const WidgetStyle&) const = default;
+};
+
+// Which look each widget uses (see SkinCount).
+struct WidgetSkins {
+    int clock = 0, system = 0, network = 0, disk = 0, battery = 0, music = 0, countdown = 0, calendar = 0;
+    bool operator==(const WidgetSkins&) const = default;
 };
 
 // A look the user saved: Windows settings plus widgets.
@@ -66,6 +74,7 @@ struct Config {
     WidgetPlace countdown{false, 400, 300};
     WidgetPlace calendar{false, 400, 380};
     WidgetStyle style;
+    WidgetSkins skins;
     std::string notesText;       // up to 300 characters
     std::string countdownTitle;  // up to 40 characters
     std::string countdownDate;   // YYYY-MM-DD or empty

@@ -1,5 +1,6 @@
 import type { Translate } from './model';
-import { FONTS, SIMPLE_WIDGETS, type SimpleWidget, type WidgetSettings } from './pages/Widgets';
+import { sampleFacts, SKINS } from './skins';
+import { FONTS, SIMPLE_WIDGETS, type WidgetSettings } from './pages/Widgets';
 
 interface Props {
   get: (id: string) => number;
@@ -8,18 +9,11 @@ interface Props {
   t: Translate;
 }
 
-const SAMPLES: Record<SimpleWidget, string> = {
-  system: 'CPU 4%\nRAM 41%',
-  network: '↓ 1.2 MB/s\n↑ 80 KB/s',
-  disk: 'C: 120 / 476 GB',
-  battery: 'BAT 85%',
-  music: '♪ Track\nArtist',
-};
 
 // An approximate picture of the desktop. It shows the draft, never the real Windows.
 export function Preview({ get, widgets, tab, t }: Props) {
   const search = get('taskbar.search');
-  const { clock, style } = widgets;
+  const { clock, style, skins } = widgets;
   const side = SIMPLE_WIDGETS.filter((id) => widgets[id].enabled);
   const alpha = Math.round((style.opacity / 100) * 255).toString(16).padStart(2, '0');
   const look = {
@@ -34,6 +28,10 @@ export function Preview({ get, widgets, tab, t }: Props) {
     const today = new Date();
     return Math.round((target - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);
   })();
+  const facts = sampleFacts(t('locale'), (15 * style.scale) / 100, {
+    countdownTitle: widgets.countdownTitle || t('countdownWidget'),
+    days,
+  });
   return (
     <section
       className="preview"
@@ -87,16 +85,22 @@ export function Preview({ get, widgets, tab, t }: Props) {
         </div>
       )}
       {clock.enabled && (
-        <div className="sample-widget clock" data-testid="preview-clock" data-background={style.background} style={look} aria-hidden="true">
-          <b style={{ fontSize: clock.size * 0.7 }}>{clock.showSeconds ? '21:50:07' : '21:50'}</b>
-          {clock.showDate && <span>{t('sampleDate')}</span>}
+        <div
+          className="sample-widget clock"
+          data-testid="preview-clock"
+          data-skin={skins.clock}
+          data-background={style.background}
+          style={look}
+          aria-hidden="true"
+        >
+          {SKINS.clock[skins.clock]?.render({ ...facts, size: clock.size * 0.7, showDate: clock.showDate })}
         </div>
       )}
       {(side.length > 0 || widgets.notes.enabled || widgets.countdown.enabled || widgets.calendar.enabled) && (
         <div className="sample-widget side" aria-hidden="true">
           {side.map((id) => (
-            <div key={id} data-testid={`preview-${id}`} data-background={style.background} style={small}>
-              {SAMPLES[id]}
+            <div key={id} data-testid={`preview-${id}`} data-skin={skins[id]} data-background={style.background} style={small}>
+              {SKINS[id][skins[id]]?.render(facts)}
             </div>
           ))}
           {widgets.notes.enabled && (
@@ -105,13 +109,13 @@ export function Preview({ get, widgets, tab, t }: Props) {
             </div>
           )}
           {widgets.countdown.enabled && (
-            <div data-testid="preview-countdown" style={small}>
-              {[widgets.countdownTitle, days === null ? t('setDate') : t('daysLeft', { days })].filter(Boolean).join(': ')}
+            <div data-testid="preview-countdown" data-skin={skins.countdown} style={small}>
+              {SKINS.countdown[skins.countdown]?.render(facts)}
             </div>
           )}
           {widgets.calendar.enabled && (
-            <div data-testid="preview-calendar" style={small}>
-              {new Date().toLocaleDateString(t('locale'), { month: 'long', year: 'numeric' })}
+            <div data-testid="preview-calendar" data-skin={skins.calendar} style={small}>
+              {SKINS.calendar[skins.calendar]?.render(facts)}
             </div>
           )}
         </div>

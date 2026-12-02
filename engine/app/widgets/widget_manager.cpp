@@ -120,7 +120,7 @@ void WidgetManager::onTimer() {
 }
 
 void WidgetManager::onMusic() {
-    if (window(WidgetId::Music) && !shouldPause(activity_)) window(WidgetId::Music)->show(musicLines());
+    if (window(WidgetId::Music) && !shouldPause(activity_)) window(WidgetId::Music)->show(lines(WidgetId::Music));
 }
 
 void WidgetManager::onDisplayChange() {
@@ -170,26 +170,42 @@ void WidgetManager::arm() {
 }
 
 std::vector<WidgetText> WidgetManager::lines(WidgetId id) {
+    const WidgetSkins& skin = config_.skins;
     switch (id) {
         case WidgetId::Clock:
-            return clockLines();
-        case WidgetId::System:
-            return systemLines();
+            return clockContent(skin.clock, clockFacts());
+        case WidgetId::System: {
+            const CpuTimes now = readCpu();
+            if (const auto load = cpuPercent(lastCpu_, now)) cpu_ = *load;
+            lastCpu_ = now;
+            MEMORYSTATUSEX memory{sizeof(memory)};
+            GlobalMemoryStatusEx(&memory);
+            return systemContent(skin.system, cpu_, static_cast<int>(memory.dwMemoryLoad), textSize());
+        }
         case WidgetId::Network:
-            return networkLines();
+            readNetwork();
+            return networkContent(skin.network, formatRate(receivedRate_), formatRate(sentRate_), textSize());
         case WidgetId::Disk:
-            return diskLines();
+            readDisks();
+            return diskContent(skin.disk, drives_, textSize());
         case WidgetId::Battery: {
             SYSTEM_POWER_STATUS status{};
             if (!GetSystemPowerStatus(&status)) status.BatteryFlag = status.BatteryLifePercent = 255;
-            return {{batteryText(status), kTextSize, false}};
+            return batteryContent(skin.battery, status, textSize());
         }
-        case WidgetId::Music:
-            return musicLines();
+        case WidgetId::Music: {
+            const NowPlaying now = music_ ? music_->current() : NowPlaying{};
+            return musicContent(skin.music, now.title, now.artist, now.playing, textSize());
+        }
         case WidgetId::Notes:
+            return noteLines();
         case WidgetId::Countdown:
-        case WidgetId::Calendar:
-            return personalLines(id);
+            return countdownContent(skin.countdown, toWide(config_.countdownTitle), parseDate(config_.countdownDate), today(),
+                                    ukrainian(), textSize());
+        case WidgetId::Calendar: {
+            const ClockFacts facts = clockFacts();
+            return calendarContent(skin.calendar, today(), facts.weekday, facts.date, ukrainian(), textSize());
+        }
     }
     return {};
 }
@@ -198,83 +214,82 @@ float WidgetManager::textSize() const {
     return kTextSize * static_cast<float>(config_.style.scale) / 100.0f;
 }
 
-std::vector<WidgetText> WidgetManager::personalLines(WidgetId id) const {
-    const bool uk = config_.language == "uk" || (config_.language.empty() && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_UKRAINIAN);
+bool WidgetManager::ukrainian() const {
+    if (!config_.language.empty()) return config_.language == "uk";
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_UKRAINIAN;
+}
+
+std::chrono::year_month_day WidgetManager::today() const {
     SYSTEMTIME now{};
     GetLocalTime(&now);
-    const std::chrono::year_month_day today{std::chrono::year{now.wYear}, std::chrono::month{now.wMonth},
-                                            std::chrono::day{now.wDay}};
-    std::vector<WidgetText> result;
-    if (id == WidgetId::Notes) {
-        std::wstring text = toWide(config_.notesText);
-        size_t start = 0;
-        while (result.size() < 8) {
-            const size_t end = text.find(L'\n', start);
-            result.push_back({shorten(text.substr(start, end - start), 40), textSize(), false});
-            if (end == std::wstring::npos) break;
-            start = end + 1;
-        }
-        if (text.empty()) result = {{uk ? L"Нотатка" : L"Note", textSize(), false}};
-    } else if (id == WidgetId::Countdown) {
-        const auto target = parseDate(config_.countdownDate);
-        const std::wstring title = toWide(config_.countdownTitle);
-        result.push_back({target ? countdownText(title, *target, today, uk) : (uk ? L"Вкажи дату" : L"Set a date"),
-                          textSize(), false});
-    } else {
-        for (const std::wstring& line : calendarLines(today, uk)) result.push_back({line, textSize() * 0.8f, false, true});
-        result.front().mono = false;
-    }
-    return result;
+    return {std::chrono::year{now.wYear}, std::chrono::month{now.wMonth}, std::chrono::day{now.wDay}};
 }
 
-std::vector<WidgetText> WidgetManager::clockLines() const {
+ClockFacts WidgetManager::clockFacts() const {
     const auto& c = config_.clock;
-    const float size = static_cast<float>(c.size);
-    // The clock has its own size; the other widgets follow the style scale.
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    const wchar_t* locale = config_.language == "uk"   ? L"uk-UA"
+                            : config_.language == "en" ? L"en-US"
+                                                       : LOCALE_NAME_USER_DEFAULT;
+    const auto format = [&](const wchar_t* pattern, bool isTime) {
+        wchar_t out[128] = L"";
+        if (isTime) {
+            GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, pattern, out, ARRAYSIZE(out));
+        } else {
+            GetDateFormatEx(locale, 0, &now, pattern, out, ARRAYSIZE(out), nullptr);
+        }
+        return std::wstring(out);
+    };
+    ClockFacts f;
     wchar_t time[64] = L"";
-    GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, c.showSeconds ? 0 : TIME_NOSECONDS, nullptr, nullptr, time, ARRAYSIZE(time));
-    std::vector<WidgetText> result = {{time, size, true}};
-    if (c.showDate) {
-        const wchar_t* locale = config_.language == "uk"   ? L"uk-UA"
-                                : config_.language == "en" ? L"en-US"
-                                                           : LOCALE_NAME_USER_DEFAULT;
-        wchar_t date[128] = L"";
-        GetDateFormatEx(locale, 0, nullptr, L"dddd, d MMMM", date, ARRAYSIZE(date), nullptr);
-        result.push_back({date, std::max(14.0f, size * 0.28f), false});
+    GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, c.showSeconds ? 0 : TIME_NOSECONDS, &now, nullptr, time, ARRAYSIZE(time));
+    f.time = time;
+    f.hours = format(L"HH", true);
+    f.minutes = format(L"mm", true);
+    f.weekday = format(L"dddd", false);
+    f.date = format(L"d MMMM", false);
+    f.hour = now.wHour;
+    f.minute = now.wMinute;
+    f.second = now.wSecond;
+    f.showSeconds = c.showSeconds;
+    f.showDate = c.showDate;
+    f.size = static_cast<float>(c.size);  // the clock has its own size; the other widgets follow the style scale
+    return f;
+}
+
+std::vector<WidgetText> WidgetManager::noteLines() const {
+    const std::wstring text = toWide(config_.notesText);
+    if (text.empty()) return {{ukrainian() ? L"Нотатка" : L"Note", textSize()}};
+    std::vector<WidgetText> result;
+    size_t from = 0;
+    while (result.size() < 8) {
+        const size_t end = text.find(L'\n', from);
+        result.push_back({shorten(text.substr(from, end - from), 40), textSize()});
+        if (end == std::wstring::npos) break;
+        from = end + 1;
     }
     return result;
 }
 
-std::vector<WidgetText> WidgetManager::systemLines() {
-    const CpuTimes now = readCpu();
-    if (const auto load = cpuPercent(lastCpu_, now)) cpu_ = *load;
-    lastCpu_ = now;
-    MEMORYSTATUSEX memory{sizeof(memory)};
-    GlobalMemoryStatusEx(&memory);
-    return {{L"CPU " + std::to_wstring(cpu_) + L"%", kTextSize, false},
-            {L"RAM " + std::to_wstring(memory.dwMemoryLoad) + L"%", kTextSize, false}};
-}
-
-std::vector<WidgetText> WidgetManager::networkLines() {
+void WidgetManager::readNetwork() {
     Traffic now;
     now.atMs = GetTickCount64();
     // With the clock showing seconds this runs every second; a too short interval would make the numbers jump.
-    if (now.atMs - traffic_.atMs >= 900 && readTraffic(now.received, now.sent)) {
-        if (traffic_.atMs != 0) {
-            const uint64_t elapsed = now.atMs - traffic_.atMs;
-            receivedRate_ = bytesPerSecond(traffic_.received, now.received, elapsed).value_or(0);
-            sentRate_ = bytesPerSecond(traffic_.sent, now.sent, elapsed).value_or(0);
-        }
-        traffic_ = now;
+    if (now.atMs - traffic_.atMs < 900 || !readTraffic(now.received, now.sent)) return;
+    if (traffic_.atMs != 0) {
+        const uint64_t elapsed = now.atMs - traffic_.atMs;
+        receivedRate_ = bytesPerSecond(traffic_.received, now.received, elapsed).value_or(0);
+        sentRate_ = bytesPerSecond(traffic_.sent, now.sent, elapsed).value_or(0);
     }
-    return {{L"↓ " + formatRate(receivedRate_), kTextSize, false}, {L"↑ " + formatRate(sentRate_), kTextSize, false}};
+    traffic_ = now;
 }
 
-std::vector<WidgetText> WidgetManager::diskLines() {
+void WidgetManager::readDisks() {
     const uint64_t now = GetTickCount64();
-    if (diskReadMs_ != 0 && now - diskReadMs_ < kDiskEveryMs) return disk_;  // asking often could wake a sleeping disk
+    if (diskReadMs_ != 0 && now - diskReadMs_ < kDiskEveryMs) return;  // asking often could wake a sleeping disk
     diskReadMs_ = now;
-    disk_.clear();
+    drives_.clear();
     const DWORD drives = GetLogicalDrives();
     for (int i = 0; i < 26; ++i) {
         if (!(drives & (1u << i))) continue;
@@ -284,18 +299,8 @@ std::vector<WidgetText> WidgetManager::diskLines() {
         ULARGE_INTEGER freeBytes{};
         ULARGE_INTEGER totalBytes{};
         if (!GetDiskFreeSpaceExW(root.c_str(), &freeBytes, &totalBytes, nullptr)) continue;
-        disk_.push_back({formatDisk(letter, freeBytes.QuadPart, totalBytes.QuadPart), kTextSize, false});
+        drives_.push_back({letter, freeBytes.QuadPart, totalBytes.QuadPart});
     }
-    if (disk_.empty()) disk_.push_back({L"-", kTextSize, false});
-    return disk_;
-}
-
-std::vector<WidgetText> WidgetManager::musicLines() const {
-    const NowPlaying now = music_ ? music_->current() : NowPlaying{};
-    if (now.title.empty()) return {{L"♪", kTextSize, false}};
-    std::vector<WidgetText> result = {{(now.playing ? L"♪ " : L"‖ ") + shorten(now.title, 40), kTextSize, false}};
-    if (!now.artist.empty()) result.push_back({shorten(now.artist, 40), 14, false});
-    return result;
 }
 
 }  // namespace wincust

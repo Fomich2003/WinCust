@@ -86,6 +86,19 @@ void readStyle(const json& root, WidgetStyle& style) {
     readInt(*object, "scale", style.scale, 70, 160);
 }
 
+void readSkins(const json& root, WidgetSkins& skins) {
+    const json* object = child(root, "skins");
+    if (!object) return;
+    readInt(*object, "clock", skins.clock, 0, SkinCount::clock - 1);
+    readInt(*object, "system", skins.system, 0, SkinCount::system - 1);
+    readInt(*object, "network", skins.network, 0, SkinCount::network - 1);
+    readInt(*object, "disk", skins.disk, 0, SkinCount::disk - 1);
+    readInt(*object, "battery", skins.battery, 0, SkinCount::battery - 1);
+    readInt(*object, "music", skins.music, 0, SkinCount::music - 1);
+    readInt(*object, "countdown", skins.countdown, 0, SkinCount::countdown - 1);
+    readInt(*object, "calendar", skins.calendar, 0, SkinCount::calendar - 1);
+}
+
 void readLooks(const json& root, std::vector<SavedLook>& looks) {
     const auto list = root.find("myLooks");
     if (list == root.end() || !list->is_array()) return;
@@ -167,6 +180,7 @@ Config Config::fromJson(const json& root) {
     readPlace(root, "countdown", c.countdown);
     readPlace(root, "calendar", c.calendar);
     readStyle(root, c.style);
+    readSkins(root, c.skins);
     readText(root, "notesText", c.notesText, 300, true);
     readText(root, "countdownTitle", c.countdownTitle, 40, false);
     readText(root, "countdownDate", c.countdownDate, 10, false);
@@ -261,6 +275,15 @@ json Config::widgetsJson() const {
           {"opacity", style.opacity},
           {"font", style.font},
           {"scale", style.scale}}},
+        {"skins",
+         {{"clock", skins.clock},
+          {"system", skins.system},
+          {"network", skins.network},
+          {"disk", skins.disk},
+          {"battery", skins.battery},
+          {"music", skins.music},
+          {"countdown", skins.countdown},
+          {"calendar", skins.calendar}}},
         {"notesText", notesText},
         {"countdownTitle", countdownTitle},
         {"countdownDate", countdownDate},

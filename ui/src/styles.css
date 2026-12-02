@@ -135,3 +135,25 @@ nav { overflow-y: auto; }
 .saved-look span { margin-right: auto; }
 html, body { height: 100%; overflow: hidden; }
 .sample-widget.clock { left: 50%; right: auto; transform: translateX(-50%); padding: 6px 14px; border-radius: 10px; }
+
+.skin-cards { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.skin-cards button { display: grid; gap: 6px; padding: 8px; border: 2px solid transparent; text-align: center; }
+.skin-cards button[aria-pressed='true'] { border-color: var(--focus); }
+.skin-sample { display: grid; place-items: center; min-height: 86px; padding: 6px; border-radius: 6px; background: linear-gradient(155deg, #20404a, #3f6f6a 60%, #c79a63); color: #fff; overflow: hidden; white-space: pre-line; font-size: 12px; line-height: 1.2; }
+.skin-sample b { display: block; font-weight: 600; }
+.skin-name { font-size: 13px; color: var(--muted); }
+.skin-sample .thin, .sample-widget .thin { font-weight: 300; }
+.skin-sample .mono, .sample-widget .mono { font-family: 'Cascadia Mono', Consolas, monospace; }
+.wide { letter-spacing: 0.12em; }
+.sample-widget small { display: block; font-size: 0.8em; }
+.sample-widget b { display: block; font-weight: 600; line-height: 1.1; }
+.skin-bar { display: block; width: 100px; height: 6px; margin: 3px 0 6px; border-radius: 3px; background: rgb(255 255 255 / 0.25); }
+.skin-bar i { display: block; height: 100%; border-radius: 3px; background: currentColor; }
+.skin-dial { position: relative; display: block; margin: 0 auto 4px; border: 1.5px solid currentColor; border-radius: 50%; }
+.skin-dial i { position: absolute; left: 50%; bottom: 50%; transform-origin: 50% 100%; border-radius: 2px; background: currentColor; }
+.wallpaper-app { display: flex; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.wallpaper-app > div { margin-right: auto; }
+.wallpaper-app .found, .wallpaper-app .missing { margin-left: 10px; font-size: 13px; }
+.wallpaper-app .found { color: var(--focus); }
+.wallpaper-app .missing { color: #f0c05a; }
+.row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

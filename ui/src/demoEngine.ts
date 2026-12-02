@@ -34,6 +34,7 @@ export function createDemoEngine(): Engine {
     countdownTitle: '',
     countdownDate: '',
     myLooks: [],
+    skins: { clock: 0, system: 0, network: 0, disk: 0, battery: 0, music: 0, countdown: 0, calendar: 0 },
   };
   const rollBack = () => {
     if (before) Object.assign(values, before);
@@ -81,6 +82,17 @@ export function createDemoEngine(): Engine {
           };
         case 'accounts':
           return { ok: true, accounts: [{ name: 'Demo', current: true }, { name: 'Guest', current: false }] };
+        case 'wallpaperApps':
+          return {
+            ok: true,
+            apps: [
+              { id: 'wallpaperengine', name: 'Wallpaper Engine', installed: true, getLink: 'wallpaper-engine-get' },
+              { id: 'lively', name: 'Lively Wallpaper', installed: false, getLink: 'lively-get' },
+            ],
+          };
+        case 'openWallpaperApp':
+        case 'openLink':
+          return { ok: true };
         case 'profiles':
           return {
             ok: true,
