@@ -43,7 +43,8 @@ TEST_CASE("the allowlist holds exactly the approved settings") {
                                        "start.allPins", "explorer.hideExtensions", "explorer.hidden",
                                        "explorer.openTo", "explorer.compact", "explorer.checkBoxes",
                                        "theme.accentOnTitles", "game.mode", "power.acMode", "anim.client",
-                                       "anim.minimize", "anim.menu", "visual.shadow", "visual.dragFull"});
+                                       "anim.minimize", "anim.menu", "visual.shadow", "visual.dragFull",
+                                       "desktop.wallpaper"});
 }
 
 TEST_CASE("every setting lives under the current user's Windows settings") {

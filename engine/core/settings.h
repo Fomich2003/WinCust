@@ -15,6 +15,7 @@ enum class SettingKind {
     MenuAnimation,
     WindowShadow,
     DragFull,
+    Wallpaper,  // text: the picture file; set only through setWallpaper
 };
 
 // One setting the app is allowed to change. The UI only ever sends ids.

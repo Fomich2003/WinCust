@@ -1,5 +1,9 @@
 import type { EngineState } from './engine';
+import de from './i18n/de.json';
 import en from './i18n/en.json';
+import es from './i18n/es.json';
+import fr from './i18n/fr.json';
+import pl from './i18n/pl.json';
 import uk from './i18n/uk.json';
 
 // What Windows 11 uses when the value is not set in the registry.
@@ -48,15 +52,27 @@ export function changedValues(state: EngineState, draft: Draft): Draft {
   );
 }
 
-export type Language = 'uk' | 'en';
+// Every language of the window, written in itself. Must match kLanguages in engine/core/config.h.
+export const LANGUAGES = [
+  { code: 'uk', name: 'Українська' },
+  { code: 'en', name: 'English' },
+  { code: 'pl', name: 'Polski' },
+  { code: 'de', name: 'Deutsch' },
+  { code: 'es', name: 'Español' },
+  { code: 'fr', name: 'Français' },
+] as const;
+
+export type Language = (typeof LANGUAGES)[number]['code'];
 export type TextKey = keyof typeof en;
 
-export function pickLanguage(saved: '' | Language, system: string): Language {
-  if (saved) return saved;
-  return system.toLowerCase().startsWith('uk') ? 'uk' : 'en';
+export function pickLanguage(saved: string, system: string): Language {
+  const known = (code: string) => LANGUAGES.some((l) => l.code === code);
+  if (known(saved)) return saved as Language;
+  const prefix = system.toLowerCase().slice(0, 2);
+  return known(prefix) ? (prefix as Language) : 'en';
 }
 
-const TEXTS: Record<Language, Record<TextKey, string>> = { uk, en };
+const TEXTS: Record<Language, Record<TextKey, string>> = { uk, en, pl, de, es, fr };
 
 export function translator(language: Language) {
   return (key: TextKey, values: Record<string, string | number> = {}) =>

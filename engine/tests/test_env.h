@@ -16,6 +16,7 @@ struct FakeSystem : wincust::SystemSettings {
         {wincust::SettingKind::MinimizeAnimation, 1}, {wincust::SettingKind::MenuAnimation, 1},
         {wincust::SettingKind::WindowShadow, 1},  {wincust::SettingKind::DragFull, 1}};
     std::set<wincust::SettingKind> broken;
+    std::map<wincust::SettingKind, std::wstring> texts = {{wincust::SettingKind::Wallpaper, L""}};
 
     std::optional<DWORD> read(wincust::SettingKind kind) override {
         const auto it = values.find(kind);
@@ -25,6 +26,16 @@ struct FakeSystem : wincust::SystemSettings {
     bool write(wincust::SettingKind kind, DWORD value) override {
         if (broken.contains(kind)) return false;
         values[kind] = value;
+        return true;
+    }
+    std::optional<std::wstring> readText(wincust::SettingKind kind) override {
+        const auto it = texts.find(kind);
+        if (it == texts.end() || broken.contains(kind)) return std::nullopt;
+        return it->second;
+    }
+    bool writeText(wincust::SettingKind kind, const std::wstring& value) override {
+        if (broken.contains(kind)) return false;
+        texts[kind] = value;
         return true;
     }
 };

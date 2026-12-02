@@ -11,11 +11,12 @@ interface WallpaperApp {
 
 interface Props {
   engine: Engine;
+  onPicked: () => Promise<void>;
   t: Translate;
 }
 
 // WinCust finds and opens wallpaper apps; the wallpapers themselves are theirs.
-export function Wallpapers({ engine, t }: Props) {
+export function Wallpapers({ engine, onPicked, t }: Props) {
   const [apps, setApps] = useState<WallpaperApp[] | null>(null);
   const [message, setMessage] = useState('');
 
@@ -57,6 +58,25 @@ export function Wallpapers({ engine, t }: Props) {
           )}
         </div>
       ))}
+      <h3>{t('ownPicture')}</h3>
+      <p className="hint">{t('ownPictureText')}</p>
+      <div className="row-buttons">
+        <button
+          type="button"
+          className="primary"
+          onClick={() =>
+            void engine
+              .send('pickWallpaper')
+              .then(async (reply) => {
+                if (!reply.ok && reply.error !== 'cancelled') setMessage(t('badPicture'));
+                await onPicked();
+              })
+              .catch(() => setMessage(t('engineError')))
+          }
+        >
+          {t('choosePicture')}
+        </button>
+      </div>
       <div className="row-buttons">
         <button type="button" onClick={() => void check()}>
           {t('checkAgain')}

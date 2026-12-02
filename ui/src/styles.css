@@ -157,3 +157,13 @@ html, body { height: 100%; overflow: hidden; }
 .wallpaper-app .found { color: var(--focus); }
 .wallpaper-app .missing { color: #f0c05a; }
 .row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+.preview { background-size: cover; background-position: center; }
+.songs { margin: 0 0 12px; padding-left: 26px; }
+.songs li { margin-bottom: 4px; }
+.songs button { display: grid; width: 100%; padding: 6px 10px; text-align: left; background: none; }
+.songs button:hover { background: var(--control); }
+.songs span { color: var(--muted); font-size: 13px; }
+.station { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.station span { margin-right: auto; }
+.field select { display: block; width: 100%; margin-top: 8px; }

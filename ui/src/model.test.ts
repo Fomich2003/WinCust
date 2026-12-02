@@ -34,7 +34,9 @@ test('a setting the engine does not know is never sent', () => {
 test('language: saved choice, then Windows, then English', () => {
   expect(pickLanguage('uk', 'en-US')).toBe('uk');
   expect(pickLanguage('', 'uk-UA')).toBe('uk');
-  expect(pickLanguage('', 'pl-PL')).toBe('en');
+  expect(pickLanguage('', 'pl-PL')).toBe('pl');
+  expect(pickLanguage('', 'ja-JP')).toBe('en');
+  expect(pickLanguage('xx', 'de-DE')).toBe('de');
 });
 
 test('both languages have the same texts and none is empty', () => {

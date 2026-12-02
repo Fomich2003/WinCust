@@ -111,6 +111,12 @@ bool openLink(const std::string& linkId) {
     return false;
 }
 
+bool openTarget(const std::wstring& target) {
+    const bool allowed = target.starts_with(L"https://") || target.starts_with(L"http://") ||
+                         target.starts_with(L"spotify:search:");
+    return allowed && target.size() < 2048 && launchAsync({L"open", target, L""});
+}
+
 bool restartToFirmware() {
     FIRMWARE_TYPE firmware = FirmwareTypeUnknown;
     if (!GetFirmwareType(&firmware) || firmware != FirmwareTypeUefi) return false;

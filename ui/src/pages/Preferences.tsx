@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Choice, Toggle } from '../controls';
+import { Toggle } from '../controls';
 import type { Config, Engine } from '../engine';
-import type { Language, Translate } from '../model';
+import { type Language, LANGUAGES, type Translate } from '../model';
 
 interface Props {
   engine: Engine;
@@ -50,15 +50,16 @@ export function Preferences({ engine, language, onConfig, t }: Props) {
 
   return (
     <>
-      <Choice<Language>
-        label={t('language')}
-        value={language}
-        options={[
-          { value: 'uk', label: 'Українська' },
-          { value: 'en', label: 'English' },
-        ]}
-        onChange={(value) => void save({ language: value })}
-      />
+      <label className="field">
+        <span>{t('language')}</span>
+        <select aria-label={t('language')} value={language} onChange={(e) => void save({ language: e.target.value })}>
+          {LANGUAGES.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </label>
       <Toggle label={t('autostart')} checked={autostart} onChange={(on) => void save({}, on)} />
       <p className="hint">{t('autostartHint')}</p>
       {failed && <p role="alert">{t('saveFailed')}</p>}

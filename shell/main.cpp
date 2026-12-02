@@ -3,6 +3,7 @@
 #include <ole2.h>  // not part of the lean windows.h, WebView2.h needs it
 #include <WebView2.h>
 #include <shlobj.h>
+#include <shobjidl.h>
 #include <wrl.h>
 
 #include <condition_variable>
@@ -12,6 +13,8 @@
 #include <mutex>
 #include <string>
 #include <thread>
+
+#include <nlohmann/json.hpp>
 
 #include "engine_client.h"
 #include "engine_service.h"
@@ -25,6 +28,7 @@ using Microsoft::WRL::ComPtr;
 constexpr wchar_t kClassName[] = L"WinCustWindow";
 constexpr wchar_t kHost[] = L"wincust.example";  // reserved name, never resolved on the network
 constexpr wchar_t kOrigin[] = L"https://wincust.example/";
+constexpr wchar_t kDesktopHost[] = L"desktop.wincust.example";  // only the small wallpaper copy
 constexpr UINT kMsgReply = WM_APP + 1;
 
 std::filesystem::path exeDir() {
@@ -35,6 +39,33 @@ std::filesystem::path exeDir() {
 
 std::filesystem::path enginePath() {
     return exeDir() / L"WinCustEngine.exe";
+}
+
+std::filesystem::path dataDir() {
+    PWSTR path = nullptr;
+    std::filesystem::path dir;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &path))) dir = path;
+    CoTaskMemFree(path);
+    return dir / L"WinCust";
+}
+
+// The file dialog belongs to the window, so the page never gets to name a file itself.
+std::optional<std::wstring> pickPicture(HWND owner) {
+    Microsoft::WRL::ComPtr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return std::nullopt;
+    const COMDLG_FILTERSPEC types[] = {{L"Pictures", L"*.jpg;*.jpeg;*.png;*.bmp"}};
+    dialog->SetFileTypes(1, types);
+    DWORD options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+    Microsoft::WRL::ComPtr<IShellItem> item;
+    PWSTR path = nullptr;
+    if (FAILED(dialog->Show(owner)) || FAILED(dialog->GetResult(&item)) || FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+        return std::nullopt;
+    }
+    std::wstring result = path;
+    CoTaskMemFree(path);
+    return result;
 }
 
 std::filesystem::path webViewDir() {
@@ -215,7 +246,21 @@ HRESULT lockDown() {
                 LPWSTR text = nullptr;
                 args->get_Source(&source);
                 if (isOurPage(source) && SUCCEEDED(args->TryGetWebMessageAsString(&text)) && text && g.worker) {
-                    g.worker->post(toUtf8(text));
+                    const std::string line = toUtf8(text);
+                    const auto message = nlohmann::json::parse(line, nullptr, false);
+                    const std::string cmd = message.is_object() ? message.value("cmd", std::string()) : std::string();
+                    if (cmd == "setWallpaper") {
+                        // Only the window program names the file, after the user picked it in its own dialog.
+                    } else if (cmd == "pickWallpaper") {
+                        const auto id = message.value("id", nlohmann::json());
+                        if (const auto picked = pickPicture(g.window)) {
+                            g.worker->post(nlohmann::json{{"id", id}, {"cmd", "setWallpaper"}, {"path", toUtf8(*picked)}}.dump());
+                        } else if (g.web) {
+                            g.web->PostWebMessageAsString(toWide(nlohmann::json{{"id", id}, {"ok", false}, {"error", "cancelled"}}.dump()).c_str());
+                        }
+                    } else {
+                        g.worker->post(line);
+                    }
                 }
                 CoTaskMemFree(source);
                 CoTaskMemFree(text);
@@ -227,6 +272,11 @@ HRESULT lockDown() {
 
     ComPtr<ICoreWebView2_3> web3;
     hr = g.web.As(&web3);
+    if (FAILED(hr)) return hr;
+    std::error_code ec;
+    std::filesystem::create_directories(dataDir() / L"preview", ec);
+    hr = web3->SetVirtualHostNameToFolderMapping(kDesktopHost, (dataDir() / L"preview").c_str(),
+                                                COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
     if (FAILED(hr)) return hr;
     return web3->SetVirtualHostNameToFolderMapping(kHost, (exeDir() / L"ui").c_str(),
                                                    COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);

@@ -67,7 +67,7 @@ test('when Windows refuses autostart the switch shows the truth', async () => {
 test('changing the language changes the window and is saved', async () => {
   const s = setup();
   const user = await open(s.engine);
-  await user.click(await screen.findByRole('radio', { name: 'Українська' }));
+  await user.selectOptions(await screen.findByRole('combobox', { name: 'Language' }), 'uk');
   await screen.findByRole('tab', { name: 'Налаштування' });
   expect(s.config().language).toBe('uk');
   expect(s.config().clock).toMatchObject({ enabled: true, x: 5, y: 6 });

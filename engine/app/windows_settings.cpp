@@ -2,6 +2,8 @@
 
 #include <powrprof.h>
 
+#include "desktop_image.h"
+
 namespace wincust {
 
 namespace {
@@ -57,6 +59,18 @@ std::optional<DWORD> WindowsSettings::read(SettingKind kind) {
     BOOL on = FALSE;
     if (!spi || !SystemParametersInfoW(spi->get, 0, &on, 0)) return std::nullopt;
     return on ? 1u : 0u;
+}
+
+std::optional<std::wstring> WindowsSettings::readText(SettingKind kind) {
+    if (kind != SettingKind::Wallpaper) return std::nullopt;
+    wchar_t current[MAX_PATH] = L"";
+    if (!SystemParametersInfoW(SPI_GETDESKWALLPAPER, MAX_PATH, current, 0)) return std::nullopt;
+    return stableWallpaperPath(dataDir_, current);
+}
+
+bool WindowsSettings::writeText(SettingKind kind, const std::wstring& value) {
+    if (kind != SettingKind::Wallpaper) return false;
+    return SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, const_cast<wchar_t*>(value.c_str()), kSave) != FALSE;
 }
 
 bool WindowsSettings::write(SettingKind kind, DWORD value) {

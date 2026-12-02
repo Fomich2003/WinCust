@@ -24,14 +24,17 @@ The files are **not code-signed yet**. The project is not widely known enough fo
 | Animations | Animations inside windows, minimize, menus, shadows, window dragging |
 | Games and work | Game Mode, power mode, and profiles **Standard / Games / Work** that show every change before you switch |
 | Widgets | Clock, CPU and memory, network, disks, battery, music, note, countdown, calendar. Pick a look for each like a skin; choose color, panel, font and size |
-| Wallpapers | Finds Lively Wallpaper and Wallpaper Engine, opens them, or shows where to get them |
+| Wallpapers | Finds Lively Wallpaper and Wallpaper Engine, opens them, or shows where to get them. Without them, set your own JPG, PNG or BMP picture, with the same 15-second rollback |
+| Music | Pick a country: its Apple Music top 10 and two popular radio stations. A song opens in Spotify if it is installed, otherwise on YouTube. Off until you allow it |
+| Preview | Shows your real wallpaper under the draft taskbar, Start and widgets. Live wallpapers and open windows are not shown |
+| Languages | Ukrainian, English, Polish, German, Spanish, French |
 | My PC and BIOS | Reads the PC model, BIOS, memory and Secure Boot, and explains what could be better. It never changes the BIOS |
 | Rollback | Returns every value WinCust ever changed |
 
 ## Safety
 
 - Nothing changes on first launch. Every Apply is written to a journal first, so a crash or power loss is rolled back at the next start.
-- No admin rights, no drivers, no services, no code inside other programs, no network requests, no telemetry.
+- No admin rights, no drivers, no services, no code inside other programs, no telemetry. No network requests, except in the Music tab after you allow it.
 - Defender, UAC, Windows Update, Secure Boot and virtualization-based security are never touched.
 - Widgets pause in full-screen games, take no focus and let clicks through. They are drawn on the CPU only when something changes.
 - Measured on a hosted Windows runner with all widgets on: about 5.5 MB of memory and under 0.1 % CPU. Details: [docs/measurements.md](docs/measurements.md).
@@ -42,7 +45,18 @@ Exit WinCust from the tray, run `WinCustEngine.exe --remove` (returns every sett
 
 ## Privacy
 
-No network requests and no telemetry. This program will not transfer any information to other networked systems unless specifically requested by the user. Buttons that open a store page or Windows Settings do exactly that and nothing else.
+No telemetry. This program will not transfer any information to other networked systems unless specifically requested by the user. Buttons that open a store page or Windows Settings do exactly that and nothing else.
+
+The Music tab is the only part that goes online, and only after you press **Allow and load**. It then downloads, over HTTPS:
+
+- `rss.marketingtools.apple.com`: the Apple Music "most played" chart of the country you chose.
+- `all.api.radio-browser.info` (and its mirrors): the most voted stations of that country.
+
+Only the country code is sent, plus what every HTTPS request carries (your IP address). **Stop going online** turns it off again. Spotify does not publish its charts for apps like this one, so the chart comes from Apple Music. Clicking a song only searches for it on YouTube or in Spotify; WinCust does not play music itself.
+
+Your own wallpaper is copied to `%LOCALAPPDATA%WinCustwallpapers`, and the preview keeps a small copy of the current wallpaper in `%LOCALAPPDATA%WinCustpreview`. Both are deleted by `--remove`. If you used a slideshow or Windows Spotlight, Rollback brings back the picture that was showing, not the slideshow.
+
+Translations other than Ukrainian and English were made with AI help; corrections are welcome.
 
 ## Build it yourself
 

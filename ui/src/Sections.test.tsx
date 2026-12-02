@@ -145,7 +145,7 @@ test('every tab opens and shows something to use', async () => {
   await screen.findByRole('main');
   const user = userEvent.setup();
   const tabs = screen.getAllByRole('tab');
-  expect(tabs).toHaveLength(12);
+  expect(tabs).toHaveLength(13);
   for (const tab of tabs) {
     await user.click(tab);
     await waitFor(() => expect(screen.getByRole('tabpanel').textContent!.trim().length).toBeGreaterThan(0));

@@ -20,6 +20,9 @@ struct RegValue {
     bool operator==(const RegValue&) const = default;
 };
 
+// A text value as the registry stores it: UTF-16 with the closing zero.
+RegValue textValue(const std::wstring& text);
+
 // Reads and writes allowlisted settings: registry values under HKCU, and Windows calls through `system`.
 // Tests pass a prefix and a fake, so they never touch real settings.
 class RegistryRoot {

@@ -50,6 +50,8 @@ struct SavedLook {
 
 inline constexpr size_t kMaxSavedLooks = 20;
 
+inline constexpr const char* kLanguages[] = {"uk", "en", "pl", "de", "es", "fr"};
+
 // App preferences. Defaults are what a first launch gets: everything off.
 struct Config {
     struct Clock {
@@ -62,7 +64,7 @@ struct Config {
         bool operator==(const Clock&) const = default;
     };
 
-    std::string language;  // "", "uk" or "en"; empty means follow Windows
+    std::string language;  // "", or one of kLanguages; empty means follow Windows
     bool wizardDone = false;
     Clock clock;
     WidgetPlace system{false, 100, 260};
@@ -79,6 +81,8 @@ struct Config {
     std::string countdownTitle;  // up to 40 characters
     std::string countdownDate;   // YYYY-MM-DD or empty
     std::vector<SavedLook> myLooks;
+    bool musicOnline = false;  // the Music tab may go online
+    std::string musicCountry = "ua";
 
     bool operator==(const Config&) const = default;
 

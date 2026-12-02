@@ -47,6 +47,8 @@ const std::vector<SettingDef>& settingDefs() {
         {"anim.menu", L"", L"", 0, 1, SettingKind::MenuAnimation},
         {"visual.shadow", L"", L"", 0, 1, SettingKind::WindowShadow},
         {"visual.dragFull", L"", L"", 0, 1, SettingKind::DragFull},
+        // min > max: no number is ever valid, so "apply" cannot touch it.
+        {"desktop.wallpaper", L"", L"", 1, 0, SettingKind::Wallpaper},
     };
     return defs;
 }

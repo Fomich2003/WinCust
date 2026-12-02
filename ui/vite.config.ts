@@ -11,7 +11,8 @@ const csp: Plugin = {
       tag: 'meta',
       attrs: {
         'http-equiv': 'Content-Security-Policy',
-        content: "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+        content:
+          "default-src 'self'; img-src 'self' https://desktop.wincust.example; object-src 'none'; base-uri 'none'; form-action 'none'",
       },
       injectTo: 'head-prepend',
     },

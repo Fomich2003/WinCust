@@ -21,6 +21,10 @@ One JSON object per line, UTF-8, at most 64 KB. Every request has an integer `id
 | `wallpaperApps` | | `apps` (`id`, `name`, `installed`, `getLink`) |
 | `openWallpaperApp` | `app` (wallpaperengine, lively) | |
 | `openLink` | `link` (lively-get, wallpaper-engine-get, windows-wallpaper) | |
+| `setWallpaper` | `path` (sent by the window program after its own file dialog; the page sends `pickWallpaper`) | `secondsLeft` |
+| `desktopPreview` | | writes a small copy of the wallpaper for the window: `version`, `aspect` |
+| `music` | `country` (from the fixed list; only after the user allowed online music) | `songs` (`artist`, `title`), `stations` (`name`), `spotify` |
+| `openSong`, `openStation` | `index` in the last list | |
 | `restartToFirmware` | `confirm: true` | |
 
 The UI sends setting ids only. The engine rejects unknown ids, wrong types and out-of-range values, and owns the 15 second countdown. While `pending` is true the UI polls `getState`.

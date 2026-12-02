@@ -7,6 +7,7 @@
 
 #include "atomic_file.h"
 #include "metrics.h"
+#include "music.h"
 #include "settings.h"
 
 namespace wincust {
@@ -160,7 +161,9 @@ Config Config::fromJson(const json& root) {
     const auto language = root.find("language");
     if (language != root.end() && language->is_string()) {
         const auto value = language->get<std::string>();
-        if (value == "uk" || value == "en") c.language = value;
+        for (const char* known : kLanguages) {
+            if (value == known) c.language = value;
+        }
     }
     readBool(root, "wizardDone", c.wizardDone);
     if (const json* clock = child(root, "clock")) {
@@ -186,6 +189,14 @@ Config Config::fromJson(const json& root) {
     readText(root, "countdownDate", c.countdownDate, 10, false);
     if (!parseDate(c.countdownDate)) c.countdownDate.clear();
     readLooks(root, c.myLooks);
+    readBool(root, "musicOnline", c.musicOnline);
+    const auto country = root.find("musicCountry");
+    if (country != root.end() && country->is_string()) {
+        const auto& known = musicCountries();
+        if (std::find(known.begin(), known.end(), country->get<std::string>()) != known.end()) {
+            c.musicCountry = country->get<std::string>();
+        }
+    }
     return c;
 }
 
@@ -249,6 +260,8 @@ json Config::toJson() const {
         looks.push_back({{"name", look.name}, {"settings", look.settings}, {"widgets", look.widgets}});
     }
     root["myLooks"] = std::move(looks);
+    root["musicOnline"] = musicOnline;
+    root["musicCountry"] = musicCountry;
     return root;
 }
 

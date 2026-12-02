@@ -20,6 +20,9 @@
 #include "system_actions.h"
 #include "wallpaper_apps.h"
 #include "windows_settings.h"
+#include "desktop_image.h"
+#include "music.h"
+#include "net.h"
 #include "widgets/widget_manager.h"
 
 namespace {
@@ -41,6 +44,7 @@ struct App {
     std::mutex mutex;  // guards service: the pipe thread and the window thread both use it
     std::unique_ptr<EngineService> service;
     std::unique_ptr<WidgetManager> widgets;  // window thread only
+    std::unique_ptr<MusicService> music;     // has its own lock: downloads must not block the rollback
     HWND window = nullptr;
     UINT taskbarCreated = 0;
     bool tray = true;
@@ -270,6 +274,17 @@ int runEngine(HINSTANCE instance, Options options) {
     hooks.wallpaperApps = [] { return toJson(findWallpaperApps(AppSources::windows())); };
     hooks.openWallpaperApp = openWallpaperApp;
     hooks.openLink = openLink;
+    hooks.prepareWallpaper = [dir = options.dir](const std::wstring& path) { return prepareWallpaper(dir, path); };
+    hooks.desktopPreview = [dir = options.dir] { return writeDesktopPreview(dir); };
+    MusicService::Hooks music;
+    music.fetch = httpsGet;
+    music.spotifyInstalled = spotifyInstalled;
+    music.open = openTarget;
+    music.allowed = [] {
+        std::lock_guard lock(g.mutex);
+        return g.service->config().musicOnline;
+    };
+    g.music = std::make_unique<MusicService>(std::move(music));
 #endif
     g.service = std::make_unique<EngineService>(std::move(options.root), std::move(options.dir), std::move(hooks));
     g.service->start();
@@ -286,6 +301,12 @@ int runEngine(HINSTANCE instance, Options options) {
     if (!g.window) return 1;
 
     PipeServer server(std::move(options.pipe), [](const std::string& line) {
+        if (g.music && line.size() <= kMaxMessageBytes) {
+            const auto message = nlohmann::json::parse(line, nullptr, false);
+            if (message.is_object()) {
+                if (auto music = g.music->handle(message)) return music->dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+            }
+        }
         std::string reply;
         {
             std::lock_guard lock(g.mutex);
@@ -339,7 +360,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             CloseHandle(running);
             return 2;
         }
-        ApplyService service(RegistryRoot(L"", std::make_shared<WindowsSettings>()), dir, [] { broadcastChange(nullptr, nullptr); });
+        ApplyService service(RegistryRoot(L"", std::make_shared<WindowsSettings>(dir)), dir, [] { broadcastChange(nullptr, nullptr); });
         if (!service.restoreOriginal(false).done || !setAutostart(false)) return 1;
         std::error_code ec;
         std::filesystem::remove_all(dir, ec);
@@ -347,13 +368,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
 
     if (__argc == 2 && std::wstring_view(__wargv[1]) == L"--restore") {
-        ApplyService service(RegistryRoot(L"", std::make_shared<WindowsSettings>()), dir, [] { broadcastChange(nullptr, nullptr); });
+        ApplyService service(RegistryRoot(L"", std::make_shared<WindowsSettings>(dir)), dir, [] { broadcastChange(nullptr, nullptr); });
         return service.restoreOriginal(false).done ? 0 : 1;
     }
 
     const std::wstring mutexName = L"Global\\WinCustEngine-" + currentUserSid();
     const HANDLE single = CreateMutexW(nullptr, TRUE, mutexName.c_str());
     if (!single || GetLastError() == ERROR_ALREADY_EXISTS) return 0;
-    return runEngine(instance, {RegistryRoot(L"", std::make_shared<WindowsSettings>()), dir, pipe, 15000});
+    return runEngine(instance, {RegistryRoot(L"", std::make_shared<WindowsSettings>(dir)), dir, pipe, 15000});
 #endif
 }

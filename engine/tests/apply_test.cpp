@@ -345,3 +345,19 @@ TEST_CASE("wrong types and out-of-range config values fall back safely") {
     CHECK(c.clock.size == 96);
     CHECK(c.clock.x == 100);
 }
+
+TEST_CASE("every window language and the music choices are kept, unknown ones are not") {
+    TestEnv env;
+    for (const char* language : {"uk", "en", "pl", "de", "es", "fr"}) {
+        Config c;
+        c.language = language;
+        c.musicOnline = true;
+        c.musicCountry = "pl";
+        REQUIRE(c.save(env.dir / "config.json"));
+        CHECK(Config::load(env.dir / "config.json") == c);
+    }
+    REQUIRE(writeFileAtomic(env.dir / "config.json", R"({"musicOnline":"yes","musicCountry":"../zz"})"));
+    const Config c = Config::load(env.dir / "config.json");
+    CHECK_FALSE(c.musicOnline);
+    CHECK(c.musicCountry == "ua");
+}

@@ -12,6 +12,8 @@ export const OTHER_WIDGETS = {
   countdownTitle: '',
   countdownDate: '',
   myLooks: [],
+  musicOnline: false,
+  musicCountry: 'ua',
   skins: { clock: 0, system: 0, network: 0, disk: 0, battery: 0, music: 0, countdown: 0, calendar: 0 },
 };
 

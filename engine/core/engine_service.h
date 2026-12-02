@@ -36,6 +36,10 @@ public:
         std::function<bool(const std::string&)> openWallpaperApp = [](const std::string&) { return false; };
         // Only a fixed list of links; false for anything else.
         std::function<bool(const std::string&)> openLink = [](const std::string&) { return false; };
+        // Checks a picture and copies it into WinCust's folder; nullopt when it is not a picture.
+        std::function<std::optional<std::wstring>(const std::wstring&)> prepareWallpaper =
+            [](const std::wstring&) -> std::optional<std::wstring> { return std::nullopt; };
+        std::function<nlohmann::json()> desktopPreview = [] { return nlohmann::json{{"ok", false}}; };
         std::function<bool()> restartToFirmware = [] { return false; };
         std::function<uint64_t()> nowMs;
         uint64_t countdownMs = 15000;
@@ -63,6 +67,7 @@ private:
 
     Reply getState() const;
     Reply keep();
+    Reply setWallpaper(const nlohmann::json& message);
     Reply listProfiles() const;
     Reply applyProfile(const nlohmann::json& message);
     bool rollBack();

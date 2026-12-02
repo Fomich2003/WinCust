@@ -6,12 +6,13 @@ interface Props {
   get: (id: string) => number;
   widgets: WidgetSettings;
   tab: string;
+  desktop: number | null; // version of the wallpaper copy, or null
   t: Translate;
 }
 
 
 // An approximate picture of the desktop. It shows the draft, never the real Windows.
-export function Preview({ get, widgets, tab, t }: Props) {
+export function Preview({ get, widgets, tab, desktop, t }: Props) {
   const search = get('taskbar.search');
   const { clock, style, skins } = widgets;
   const side = SIMPLE_WIDGETS.filter((id) => widgets[id].enabled);
@@ -37,6 +38,7 @@ export function Preview({ get, widgets, tab, t }: Props) {
       className="preview"
       aria-label={t('preview')}
       data-testid="preview"
+      style={desktop === null ? undefined : { backgroundImage: `url("https://desktop.wincust.example/desktop.jpg?v=${desktop}")` }}
       data-alignment={get('taskbar.alignment')}
       data-system={get('theme.system')}
       data-apps={get('theme.apps')}

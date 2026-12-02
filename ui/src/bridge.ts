@@ -37,7 +37,7 @@ export function createBridge(host: WebViewHost, timeoutMs = 15000): Engine {
         const timer = setTimeout(() => {
           waiting.delete(id);
           reject(new Error('timeout'));
-        }, timeoutMs);
+        }, cmd === 'pickWallpaper' ? 10 * 60 * 1000 : cmd === 'music' ? Math.max(timeoutMs, 40000) : timeoutMs);
         waiting.set(id, { resolve, timer });
         host.postMessage(JSON.stringify({ ...payload, id, cmd }));
       });

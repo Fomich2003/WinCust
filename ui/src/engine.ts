@@ -53,7 +53,7 @@ export interface WidgetPlace {
 }
 
 export interface Config {
-  language: '' | 'uk' | 'en';
+  language: string;
   wizardDone: boolean;
   clock: { enabled: boolean; x: number; y: number; size: number; showDate: boolean; showSeconds: boolean };
   system: WidgetPlace;
@@ -69,6 +69,8 @@ export interface Config {
   countdownTitle: string;
   countdownDate: string;
   myLooks: SavedLook[];
+  musicOnline: boolean;
+  musicCountry: string;
   skins: Record<'clock' | 'system' | 'network' | 'disk' | 'battery' | 'music' | 'countdown' | 'calendar', number>;
 }
 

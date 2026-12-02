@@ -24,6 +24,11 @@ private:
 
 }  // namespace
 
+RegValue textValue(const std::wstring& text) {
+    const BYTE* bytes = reinterpret_cast<const BYTE*>(text.c_str());
+    return RegValue{true, REG_SZ, std::vector<BYTE>(bytes, bytes + (text.size() + 1) * sizeof(wchar_t))};
+}
+
 RegistryRoot::RegistryRoot(std::wstring prefix, std::shared_ptr<SystemSettings> system)
     : prefix_(std::move(prefix)), system_(std::move(system)) {}
 
@@ -32,6 +37,11 @@ std::wstring RegistryRoot::path(const SettingDef& def) const {
 }
 
 std::optional<RegValue> RegistryRoot::read(const SettingDef& def) const {
+    if (def.kind == SettingKind::Wallpaper) {
+        const auto current = system_ ? system_->readText(def.kind) : std::nullopt;
+        if (!current) return std::nullopt;
+        return textValue(*current);
+    }
     if (def.kind != SettingKind::Registry) {
         const auto current = system_ ? system_->read(def.kind) : std::nullopt;
         if (!current) return std::nullopt;
@@ -70,6 +80,11 @@ bool RegistryRoot::writeDword(const SettingDef& def, DWORD value) const {
 }
 
 bool RegistryRoot::restore(const SettingDef& def, const RegValue& value) const {
+    if (def.kind == SettingKind::Wallpaper) {
+        if (!system_ || !value.present || value.type != REG_SZ || value.data.size() < sizeof(wchar_t)) return false;
+        const auto* text = reinterpret_cast<const wchar_t*>(value.data.data());
+        return system_->writeText(def.kind, std::wstring(text, wcsnlen(text, value.data.size() / sizeof(wchar_t))));
+    }
     if (def.kind != SettingKind::Registry) {
         if (!value.present || value.type != REG_DWORD || value.data.size() != sizeof(DWORD)) return false;
         return writeDword(def, *reinterpret_cast<const DWORD*>(value.data.data()));

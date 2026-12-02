@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "text.h"
+
 namespace wincust {
 
 namespace {
@@ -132,6 +134,10 @@ std::string EngineService::handleMessage(std::string_view line) {
             } else {
                 reply = toReply(restoreAll(overwrite != message.end() && overwrite->get<bool>()));
             }
+        } else if (name == "setWallpaper") {
+            reply = setWallpaper(message);
+        } else if (name == "desktopPreview") {
+            reply = hooks_.desktopPreview();
         } else if (name == "profiles") {
             reply = listProfiles();
         } else if (name == "applyProfile") {
@@ -180,6 +186,7 @@ std::string EngineService::handleMessage(std::string_view line) {
 EngineService::Reply EngineService::getState() const {
     json settings = json::object();
     for (const SettingDef& def : settingDefs()) {
+        if (def.kind == SettingKind::Wallpaper) continue;  // not a number; the window shows the picture instead
         const auto value = root_.read(def);
         json entry = {{"min", def.min}, {"max", def.max}, {"value", nullptr}, {"available", value.has_value()}};
         if (value && value->present && value->type == REG_DWORD && value->data.size() == sizeof(DWORD)) {
@@ -224,6 +231,24 @@ EngineService::Reply EngineService::apply(const json& message) {
     if (config != message.end() && !setConfig(Config::fromJson(*config))) {
         rollBack();
         return fail("storage");
+    }
+    deadline_ = hooks_.nowMs() + hooks_.countdownMs;
+    return {{"ok", true}, {"secondsLeft", secondsLeft()}};
+}
+
+EngineService::Reply EngineService::setWallpaper(const json& message) {
+    const auto path = message.find("path");
+    if (path == message.end() || !path->is_string()) return fail("badMessage");
+    if (apply_.hasPending()) return fail("pending");
+    const auto prepared = hooks_.prepareWallpaper(toWide(path->get<std::string>()));
+    if (!prepared) return fail("badPicture");
+
+    nextProfile_.reset();
+    const auto result = apply_.applyExact({{"desktop.wallpaper", textValue(*prepared)}});
+    if (!result.ok) {
+        json reply = fail(result.error.c_str());
+        if (apply_.hasPending() && deadline_ == 0) deadline_ = hooks_.nowMs() + kRetryMs;
+        return reply;
     }
     deadline_ = hooks_.nowMs() + hooks_.countdownMs;
     return {{"ok", true}, {"secondsLeft", secondsLeft()}};

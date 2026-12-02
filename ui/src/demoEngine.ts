@@ -34,6 +34,8 @@ export function createDemoEngine(): Engine {
     countdownTitle: '',
     countdownDate: '',
     myLooks: [],
+    musicOnline: false,
+    musicCountry: 'ua',
     skins: { clock: 0, system: 0, network: 0, disk: 0, battery: 0, music: 0, countdown: 0, calendar: 0 },
   };
   const rollBack = () => {
@@ -82,6 +84,21 @@ export function createDemoEngine(): Engine {
           };
         case 'accounts':
           return { ok: true, accounts: [{ name: 'Demo', current: true }, { name: 'Guest', current: false }] };
+        case 'desktopPreview':
+          return { ok: false, error: 'noPicture' };
+        case 'pickWallpaper':
+          return { ok: false, error: 'cancelled' };
+        case 'music':
+          return {
+            ok: true,
+            songs: Array.from({ length: 10 }, (_, i) => ({ artist: `Artist ${i + 1}`, title: `Song ${i + 1}` })),
+            stations: [{ name: 'Radio One' }, { name: 'Radio Two' }],
+            spotify: false,
+            chartMissing: false,
+          };
+        case 'openSong':
+        case 'openStation':
+          return { ok: true };
         case 'wallpaperApps':
           return {
             ok: true,

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Choice } from '../controls';
 import type { Account, Engine, InstalledApp } from '../engine';
-import { type Language, translator } from '../model';
+import { type Language, LANGUAGES, translator } from '../model';
 
 interface Props {
   engine: Engine;
@@ -54,8 +54,11 @@ export function Wizard({ engine, language, onLanguage, onDone }: Props) {
             value={language}
             onChange={(e) => onLanguage(e.target.value as Language)}
           >
-            <option value="uk">Українська</option>
-            <option value="en">English</option>
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name}
+              </option>
+            ))}
           </select>
         )}
       </header>
@@ -97,10 +100,7 @@ export function Wizard({ engine, language, onLanguage, onDone }: Props) {
           <Choice
             label={t('language')}
             value={language}
-            options={[
-              { value: 'uk', label: 'Українська' },
-              { value: 'en', label: 'English' },
-            ]}
+            options={LANGUAGES.map((l) => ({ value: l.code, label: l.name }))}
             onChange={onLanguage}
           />
         </section>

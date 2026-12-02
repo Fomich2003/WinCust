@@ -9,6 +9,7 @@ import { Safety } from './pages/Safety';
 import { Section } from './pages/Section';
 import { MyLooks } from './pages/MyLooks';
 import { atPlacesOf, type WidgetSettings, Widgets, widgetsFromLook, widgetsOf } from './pages/Widgets';
+import { Music } from './pages/Music';
 import { Wallpapers } from './pages/Wallpapers';
 import { Wizard } from './pages/Wizard';
 import { Preview } from './Preview';
@@ -20,7 +21,7 @@ interface Props {
   pollMs?: number;
 }
 
-type Tab = SectionId | 'looks' | 'widgets' | 'wallpapers' | 'pc' | 'safety' | 'preferences';
+type Tab = SectionId | 'looks' | 'widgets' | 'wallpapers' | 'music' | 'pc' | 'safety' | 'preferences';
 
 const TABS: [Tab, TextKey][] = [
   ['looks', 'tabLooks'],
@@ -32,6 +33,7 @@ const TABS: [Tab, TextKey][] = [
   ['games', 'tabGames'],
   ['widgets', 'tabWidgets'],
   ['wallpapers', 'tabWallpapers'],
+  ['music', 'tabMusic'],
   ['pc', 'tabPc'],
   ['safety', 'tabSafety'],
   ['preferences', 'tabPreferences'],
@@ -48,6 +50,7 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
   const [offline, setOffline] = useState(false);
   const [applyFailed, setApplyFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [desktop, setDesktop] = useState<number | null>(null);
 
   const language = pickLanguage(config?.language ?? '', systemLanguage);
   const t = translator(language);
@@ -69,6 +72,9 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
       if (!reply.ok) throw new Error(reply.error);
       setConfig(reply.config as Config);
       await refresh();
+      // A small copy of the real wallpaper, for the preview. Without one the preview keeps its painted desktop.
+      const picture = await engine.send('desktopPreview').catch(() => null);
+      setDesktop(picture?.ok ? (picture.version as number) : null);
     } catch {
       setOffline(true);
     }
@@ -250,13 +256,14 @@ export function App({ engine, systemLanguage, pollMs = 500 }: Props) {
           />
         )}
         {tab === 'widgets' && <Widgets engine={engine} value={widgets} onChange={setWidgetDraft} t={t} />}
-        {tab === 'wallpapers' && <Wallpapers engine={engine} t={t} />}
+        {tab === 'wallpapers' && <Wallpapers engine={engine} onPicked={load} t={t} />}
+        {tab === 'music' && <Music engine={engine} config={config} onConfig={setConfig} t={t} />}
         {tab === 'pc' && <Pc engine={engine} t={t} />}
         {tab === 'preferences' && <Preferences engine={engine} language={language} onConfig={setConfig} t={t} />}
         {tab === 'safety' && <Safety engine={engine} t={t} onChanged={refresh} />}
       </div>
 
-      <Preview get={get} widgets={widgets} tab={tab} t={t} />
+      <Preview get={get} widgets={widgets} tab={tab} desktop={desktop} t={t} />
 
       <footer>
         {pending ? (
