@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Status: not signed yet.** The project applied to SignPath Foundation on 2026-12-01 and waits for an answer. Until it is accepted, all releases are unsigned and say so in their file name. Once accepted: Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+**Status: not signed yet.** SignPath Foundation declined the first application (2026-12-02) because the project is not widely known yet; it may apply again later. Until it is accepted, all releases are unsigned and say so in their file name. Once accepted: Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 ## What is signed
 
