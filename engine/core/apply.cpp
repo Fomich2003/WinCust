@@ -39,7 +39,7 @@ bool saveSnapshot(const std::filesystem::path& path, const Snapshot& snapshot) {
 }
 
 bool removeFile(const std::filesystem::path& path) {
-    return DeleteFileW(path.c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
+    return DeleteFileW(path.c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;  // safety: WinCust's own journal file
 }
 
 }  // namespace
@@ -136,7 +136,7 @@ bool ApplyService::recover() {
     if (!journal) {
         std::filesystem::path bad = file(kPending);
         bad += L".bad";
-        MoveFileExW(file(kPending).c_str(), bad.c_str(), MOVEFILE_REPLACE_EXISTING);
+        MoveFileExW(file(kPending).c_str(), bad.c_str(), MOVEFILE_REPLACE_EXISTING);  // safety: keeps WinCust's own broken journal as .bad
         return false;
     }
     return rollBack(*journal) && removeJournal();

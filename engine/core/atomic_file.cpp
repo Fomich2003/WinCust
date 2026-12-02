@@ -20,10 +20,10 @@ bool writeFileAtomic(const std::filesystem::path& path, std::string_view content
                     written == content.size() && FlushFileBuffers(file);
     CloseHandle(file);
 
-    if (ok && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    if (ok && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {  // safety: replaces a WinCust file with its new copy
         return true;
     }
-    DeleteFileW(temp.c_str());
+    DeleteFileW(temp.c_str());  // safety: WinCust's own temp file
     return false;
 }
 

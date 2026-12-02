@@ -75,7 +75,7 @@ std::optional<RegValue> RegistryRoot::read(const SettingDef& def) const {
 
 bool RegistryRoot::writeDword(const SettingDef& def, DWORD value) const {
     if (def.kind != SettingKind::Registry) return system_ && system_->write(def.kind, value);
-    return RegSetKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str(), REG_DWORD, &value,
+    return RegSetKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str(), REG_DWORD, &value,  // safety: allowlisted HKCU setting, journaled before
                            sizeof(value)) == ERROR_SUCCESS;
 }
 
@@ -90,10 +90,10 @@ bool RegistryRoot::restore(const SettingDef& def, const RegValue& value) const {
         return writeDword(def, *reinterpret_cast<const DWORD*>(value.data.data()));
     }
     if (!value.present) {
-        const LSTATUS status = RegDeleteKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str());
+        const LSTATUS status = RegDeleteKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str());  // safety: allowlisted HKCU value that did not exist before
         return status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND;
     }
-    return RegSetKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str(), value.type, value.data.data(),
+    return RegSetKeyValueW(HKEY_CURRENT_USER, path(def).c_str(), def.name.c_str(), value.type, value.data.data(),  // safety: allowlisted HKCU setting, journaled before
                            static_cast<DWORD>(value.data.size())) == ERROR_SUCCESS;
 }
 

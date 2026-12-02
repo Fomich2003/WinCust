@@ -46,7 +46,7 @@ ProfileState ProfileState::load(const std::filesystem::path& path) {
     }
     std::filesystem::path bad = path;
     bad += L".bad";
-    MoveFileExW(path.c_str(), bad.c_str(), MOVEFILE_REPLACE_EXISTING);
+    MoveFileExW(path.c_str(), bad.c_str(), MOVEFILE_REPLACE_EXISTING);  // safety: keeps WinCust's own broken profile file as .bad
     return state;
 }
 

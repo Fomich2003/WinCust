@@ -29,6 +29,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      - name: Safety check (no unreviewed delete, registry-write or service calls)
+        run: node ../scripts/safety-lint.mjs --self-test && node ../scripts/safety-lint.mjs
       - run: npm test
       - run: npm run build
 

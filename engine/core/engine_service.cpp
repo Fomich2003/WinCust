@@ -64,7 +64,7 @@ void EngineService::restoreWidgets() {
         const WidgetPlace now = config_.place(id);
         before.move(id, now.x, now.y);
     }
-    if (setConfig(before)) std::filesystem::remove(widgetsBeforePath_, ec);
+    if (setConfig(before)) std::filesystem::remove(widgetsBeforePath_, ec);  // safety: WinCust's own widgets-before.json
 }
 
 bool EngineService::setProfile(ProfileState state) {
@@ -231,7 +231,7 @@ EngineService::Reply EngineService::apply(const json& message) {
     if (config != message.end() && !config_.save(widgetsBeforePath_)) return fail("storage");
     const auto result = apply_.apply(wanted);
     if (!result.ok) {
-        std::filesystem::remove(widgetsBeforePath_, ec);
+        std::filesystem::remove(widgetsBeforePath_, ec);  // safety: WinCust's own widgets-before.json
         json reply = fail(result.error.c_str());
         reply["failedId"] = result.failedId;
         if (apply_.hasPending() && deadline_ == 0) deadline_ = hooks_.nowMs() + kRetryMs;
@@ -270,7 +270,7 @@ EngineService::Reply EngineService::keep() {
     const auto next = std::exchange(nextProfile_, std::nullopt);
     if (next && !setProfile(*next)) return fail("storage");
     std::error_code ec;
-    std::filesystem::remove(widgetsBeforePath_, ec);
+    std::filesystem::remove(widgetsBeforePath_, ec);  // safety: WinCust's own widgets-before.json
     if (!apply_.keep()) return fail("storage");
     deadline_ = 0;
     return {{"ok", true}};

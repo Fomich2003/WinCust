@@ -36,6 +36,8 @@ The files are **not code-signed yet**. The project is not widely known enough fo
 - Nothing changes on first launch. Every Apply is written to a journal first, so a crash or power loss is rolled back at the next start.
 - No admin rights, no drivers, no services, no code inside other programs, no telemetry. No network requests, except in the Music tab after you allow it.
 - Defender, UAC, Windows Update, Secure Boot and virtualization-based security are never touched.
+- Every call that deletes, moves or writes the registry carries a reviewed reason; CI fails on any new one without it (`scripts/safety-lint.mjs`).
+- An optional Windows restore point (UAC) is offered once, before your first change.
 - Widgets pause in full-screen games, take no focus and let clicks through. They are drawn on the CPU only when something changes.
 - Measured on a hosted Windows runner with all widgets on: about 5.5 MB of memory and under 0.1 % CPU. Details: [docs/measurements.md](docs/measurements.md).
 

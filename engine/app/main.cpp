@@ -371,7 +371,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         ApplyService service(RegistryRoot(L"", std::make_shared<WindowsSettings>(dir)), dir, [] { broadcastChange(nullptr, nullptr); });
         if (!service.restoreOriginal(false).done || !setAutostart(false)) return 1;
         std::error_code ec;
-        std::filesystem::remove_all(dir, ec);
+        std::filesystem::remove_all(dir, ec);  // safety: --remove deletes only WinCust's own data folder
         return ec ? 1 : 0;
     }
 

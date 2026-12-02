@@ -64,3 +64,15 @@ TEST_CASE("every setting lives under the current user's Windows settings") {
         CHECK(d.min <= d.max);
     }
 }
+
+TEST_CASE("every registry setting lives under HKCU Software") {
+    for (const SettingDef& def : settingDefs()) {
+        INFO(def.id);
+        if (def.kind == SettingKind::Registry) {
+            CHECK(def.subkey.starts_with(L"Software\\"));
+            CHECK(def.subkey.find(L"..") == std::wstring::npos);
+        } else {
+            CHECK(def.subkey.empty());
+        }
+    }
+}

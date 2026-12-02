@@ -133,8 +133,8 @@ nlohmann::json writeDesktopPreview(const std::filesystem::path& dataDir) {
     frame.Reset();
     encoder.Reset();
     stream.Reset();
-    if (!written || !MoveFileExW(temp.c_str(), (folder / L"desktop.jpg").c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        DeleteFileW(temp.c_str());
+    if (!written || !MoveFileExW(temp.c_str(), (folder / L"desktop.jpg").c_str(), MOVEFILE_REPLACE_EXISTING)) {  // safety: WinCust's own preview file
+        DeleteFileW(temp.c_str());  // safety: WinCust's own temp file
         return {{"ok", false}, {"error", "failed"}};
     }
     return {{"ok", true}, {"version", GetTickCount64()}, {"aspect", aspect}};

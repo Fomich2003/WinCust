@@ -27,12 +27,12 @@ bool autostartEnabled() {
 
 bool setAutostart(bool enabled) {
     if (!enabled) {
-        const LSTATUS status = RegDeleteKeyValueW(HKEY_CURRENT_USER, kRun, kName);
+        const LSTATUS status = RegDeleteKeyValueW(HKEY_CURRENT_USER, kRun, kName);  // safety: removes only WinCust's own Run value in HKCU
         return status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND;
     }
     const std::wstring value = command();
     return !value.empty() &&
-           RegSetKeyValueW(HKEY_CURRENT_USER, kRun, kName, REG_SZ, value.c_str(),
+           RegSetKeyValueW(HKEY_CURRENT_USER, kRun, kName, REG_SZ, value.c_str(),  // safety: writes only WinCust's own Run value in HKCU
                            static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
 }
 

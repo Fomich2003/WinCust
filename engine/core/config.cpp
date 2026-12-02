@@ -148,7 +148,7 @@ Config Config::load(const std::filesystem::path& path) {
     if (root.is_discarded() || !root.is_object()) {
         std::filesystem::path bad = path;
         bad += L".bad";
-        MoveFileExW(path.c_str(), bad.c_str(), MOVEFILE_REPLACE_EXISTING);
+        MoveFileExW(path.c_str(), bad.c_str(), MOVEFILE_REPLACE_EXISTING);  // safety: keeps WinCust's own broken config as .bad
         return c;
     }
     return fromJson(root);
